@@ -1,13 +1,13 @@
-# VOSR2-Lite
+# VOSR2-Flash
 
 > 治理规范：[ReSerendipity/.github/governance](https://github.com/ReSerendipity/.github/tree/main/governance)
 
-![CI](https://github.com/ReSerendipity/VOSR2-Lite/actions/workflows/ci.yml/badge.svg?branch=main)
-![Release](https://img.shields.io/github/v/release/ReSerendipity/VOSR2-Lite?label=release)
+![CI](https://github.com/ReSerendipity/VOSR2-Flash/actions/workflows/ci.yml/badge.svg?branch=main)
+![Release](https://img.shields.io/github/v/release/ReSerendipity/VOSR2-Flash?label=release)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 ![Python](https://img.shields.io/badge/python-3.12+-yellow?logo=python&logoColor=white)
 ![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA-76B900?logo=nvidia&logoColor=white)
-![Last commit](https://img.shields.io/github/last-commit/ReSerendipity/VOSR2-Lite)
+![Last commit](https://img.shields.io/github/last-commit/ReSerendipity/VOSR2-Flash)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-ff69b4)
 
 **基于 VOSR2 扩散模型的独立图像超分辨率工具箱 — 无需 ComfyUI，一键本地修复。**
@@ -20,7 +20,7 @@
 
 ### 项目简介
 
-VOSR2-Lite 是基于 [VOSR2](https://github.com/cswry/VOSR)（CVPR 2026）开源扩散模型的独立图像超分辨率工具箱。它把原本需要 ComfyUI 才能跑通的生成式超分链路，封装成一个只绑定 `127.0.0.1` 的本地 Web 应用：上传图片、调参数、点开始，即可在浏览器里得到 ×1~×4 放大结果。
+VOSR2-Flash 是基于 [VOSR2](https://github.com/cswry/VOSR)（CVPR 2026）开源扩散模型的独立图像超分辨率工具箱。它把原本需要 ComfyUI 才能跑通的生成式超分链路，封装成一个只绑定 `127.0.0.1` 的本地 Web 应用：上传图片、调参数、点开始，即可在浏览器里得到 ×1~×4 放大结果。
 
 - **不依赖 ComfyUI**：FastAPI + Jinja2 + HTMX 自带完整工作台。
 - **本地推理**：数据不出机器；Web 服务仅监听 `127.0.0.1`。
@@ -45,35 +45,35 @@ VOSR2-Lite 是基于 [VOSR2](https://github.com/cswry/VOSR)（CVPR 2026）开源
 
 **主界面**：项目概览、GPU / 模型状态、最近任务入口。
 
-![主界面](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-1-home-20261026.png)
+![主界面](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-1-home-20261026.png)
 
 **前后对比查看器**：拖动分割线逐处比对，支持放大镜、缩放、1:1。
 
-![对比查看器](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-2-compare.png)
+![对比查看器](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-2-compare.png)
 
 **推理参数面板**：检查点选择、放大倍率、采样步数、颜色对齐、随机种子、DiT / VAE 分块尺寸，参数预设本地保存。
 
-![参数面板](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-3-params-20261026.png)
+![参数面板](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-3-params-20261026.png)
 
 **批量队列**：多选或拖入多张图片后串行排队，逐张显示缩略图与状态，可清空或重试。
 
-![批量队列](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-4-batch.png)
+![批量队列](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-4-batch.png)
 
 **历史记录**：SQLite 持久化，分页查看过往任务，一键重新对比或下载。
 
-![历史记录](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-5-history-20261026.png)
+![历史记录](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-5-history-20261026.png)
 
 **架构总览**：从浏览器模板到 FastAPI 路由 / 中间件 / 服务，再到按需懒加载的 VOSR 引擎与本地存储。
 
-![架构总览](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-architecture.svg)
+![架构总览](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-architecture.svg)
 
 ### 桌面版（推荐普通用户）
 
 对外正式分发形态是 **Tauri v2 桌面版**：原生窗口 + 系统托盘 + 系统通知 + 单实例 + 崩溃自启，
 内置便携 Python（引导解释器，不含 torch）与权重下载入口，装完即用，不必自行配置 Python 环境。
 
-到 [Releases](https://github.com/ReSerendipity/VOSR2-Lite/releases) 下载
-`VOSR2Lite-Setup-v<版本>.exe`（单文件安装包，数据卷已内嵌，无需另外下载任何分卷），双击安装即可。
+到 [Releases](https://github.com/ReSerendipity/VOSR2-Flash/releases) 下载
+`VOSR2Flash-Setup-v<版本>.exe`（单文件安装包，数据卷已内嵌，无需另外下载任何分卷），双击安装即可。
 同批发布 `*.exe.sha256` 与 `*.provenance.json`（构建溯源），供校验。
 「检查更新」下载的是**同一个完整安装包**，SHA256 校验后静默覆盖安装；用户数据（历史、
 权重、已装 torch 环境、个人配置）在覆盖安装中全部保留，装完手动重开即可用上新功能。
@@ -89,8 +89,8 @@ VOSR2-Lite 是基于 [VOSR2](https://github.com/cswry/VOSR)（CVPR 2026）开源
 1. **安装 Python 3.12+**：<https://www.python.org/downloads/>，Windows 安装时勾选 "Add python.exe to PATH"。
 2. **获取代码**：
    ```bash
-   git clone https://github.com/ReSerendipity/VOSR2-Lite.git
-   cd VOSR2-Lite
+   git clone https://github.com/ReSerendipity/VOSR2-Flash.git
+   cd VOSR2-Flash
    ```
 3. **安装依赖**：Windows 双击 `install.bat`（已按下方口径装 torch 后走 `requirements-lock.txt`）；或手动建虚拟环境：
    ```bash
@@ -166,7 +166,7 @@ DINOv2 架构已本地 vendored，无需 clone 上游仓库。
 - [docs/USER_AGREEMENT.md](docs/USER_AGREEMENT.md)：使用合规声明。
 - [docs/agent-contract.md](docs/agent-contract.md)：自动化 agent 协作契约。
 - [docs/安装包构建与溯源.md](docs/安装包构建与溯源.md)：主分发物 Setup.exe 的构建、SHA256SUMS 与 provenance 强制校验流程（TD-011）。
-- 官方发布：通过 GitHub Release 分发，最新版见 <https://github.com/ReSerendipity/VOSR2-Lite/releases/latest>。主分发物是单文件安装器 `VOSR2Lite-Setup-v<X.Y.Z>.exe`（数据卷已内嵌，同批发布 `.sha256` 与 `.provenance.json`）；同时提供源码包 `VOSR2-Lite-v<X.Y.Z>.zip` + `SHA256SUMS.txt` + CycloneDX SBOM。**模型权重不随包分发**，请用 `python scripts/download_model.py` 获取。
+- 官方发布：通过 GitHub Release 分发，最新版见 <https://github.com/ReSerendipity/VOSR2-Flash/releases/latest>。主分发物是单文件安装器 `VOSR2Flash-Setup-v<X.Y.Z>.exe`（数据卷已内嵌，同批发布 `.sha256` 与 `.provenance.json`）；同时提供源码包 `VOSR2-Flash-v<X.Y.Z>.zip` + `SHA256SUMS.txt` + CycloneDX SBOM。**模型权重不随包分发**，请用 `python scripts/download_model.py` 获取。
 
 ### 安全、贡献与支持
 
@@ -186,7 +186,7 @@ DINOv2 架构已本地 vendored，无需 clone 上游仓库。
 
 ### Overview
 
-VOSR2-Lite is a standalone image super-resolution toolkit built on [VOSR2](https://github.com/cswry/VOSR) (CVPR 2026), a diffusion-based restoration model. What originally requires a ComfyUI graph is packaged as a local web app bound to `127.0.0.1`: drop in an image, tune a few knobs, and get an ×1–×4 upscale directly in the browser.
+VOSR2-Flash is a standalone image super-resolution toolkit built on [VOSR2](https://github.com/cswry/VOSR) (CVPR 2026), a diffusion-based restoration model. What originally requires a ComfyUI graph is packaged as a local web app bound to `127.0.0.1`: drop in an image, tune a few knobs, and get an ×1–×4 upscale directly in the browser.
 
 - **No ComfyUI required**: FastAPI + Jinja2 + HTMX ship a complete workbench.
 - **Local inference**: data never leaves your machine; the web server listens on `127.0.0.1` only.
@@ -210,27 +210,27 @@ VOSR2-Lite is a standalone image super-resolution toolkit built on [VOSR2](https
 
 **Home**: overview, GPU / model status, recent-tasks entry.
 
-![Home](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-1-home-20261026.png)
+![Home](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-1-home-20261026.png)
 
 **Before/After viewer**: drag the divider; loupe, zoom, and 1:1 supported.
 
-![Compare viewer](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-2-compare.png)
+![Compare viewer](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-2-compare.png)
 
 **Inference parameters**: checkpoint picker, upscale factor, steps, color alignment, seed, DiT / VAE tile size, and local presets.
 
-![Parameters](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-3-params-20261026.png)
+![Parameters](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-3-params-20261026.png)
 
 **Batch queue**: multi-select or drag in images; they queue serially with thumbnails and status.
 
-![Batch queue](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-4-batch.png)
+![Batch queue](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-4-batch.png)
 
 **History**: SQLite-persisted task list with thumbnails; re-compare or download in one click.
 
-![History](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-5-history-20261026.png)
+![History](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-5-history-20261026.png)
 
 **Architecture**: from browser templates through FastAPI routes / middleware / services down to the lazily-loaded VOSR engine and local storage.
 
-![Architecture](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Lite@main/docs/assets/readme-vosr2-lite-architecture.svg)
+![Architecture](https://gcore.jsdelivr.net/gh/ReSerendipity/VOSR2-Flash@main/docs/assets/readme-vosr2-flash-architecture.svg)
 
 ### Desktop build (recommended for end users)
 
@@ -238,9 +238,9 @@ The official distribution is a **Tauri v2 desktop build**: native window, system
 notifications, single-instance and crash auto-restart, with a bundled portable Python bootstrap
 interpreter (no torch) and an in-app download entry for the runtime and weights.
 
-Download `VOSR2Lite-Setup-v<version>.exe` (a single-file installer with the data volume embedded —
+Download `VOSR2Flash-Setup-v<version>.exe` (a single-file installer with the data volume embedded —
 no separate `.7z.001` volumes to fetch) from
-[Releases](https://github.com/ReSerendipity/VOSR2-Lite/releases), then run it. The same release
+[Releases](https://github.com/ReSerendipity/VOSR2-Flash/releases), then run it. The same release
 carries `*.exe.sha256` and `*.provenance.json` for verification. "Check for updates" downloads the
 same full installer: after SHA256 verification it runs a silent overwrite install that preserves
 your history, weights, installed torch runtime and personal config; restart the app when prompted.
@@ -258,8 +258,8 @@ development and Linux.
 1. **Install Python 3.12+**: <https://www.python.org/downloads/> (on Windows, tick "Add python.exe to PATH").
 2. **Get the code**:
    ```bash
-   git clone https://github.com/ReSerendipity/VOSR2-Lite.git
-   cd VOSR2-Lite
+   git clone https://github.com/ReSerendipity/VOSR2-Flash.git
+   cd VOSR2-Flash
    ```
 3. **Install dependencies**: on Windows, double-click `install.bat` (it installs the CUDA torch build first, then `requirements-lock.txt`); or create a venv manually:
    ```bash
@@ -333,7 +333,7 @@ The DINOv2 architecture is vendored locally — no upstream clone needed.
 - [docs/USER_AGREEMENT.md](docs/USER_AGREEMENT.md): usage terms.
 - [docs/agent-contract.md](docs/agent-contract.md): automation-agent collaboration contract.
 - [docs/安装包构建与溯源.md](docs/安装包构建与溯源.md): build and mandatory SHA256SUMS / provenance verification for the Setup.exe distribution artifact (TD-011).
-- Official releases are cut on GitHub Releases: <https://github.com/ReSerendipity/VOSR2-Lite/releases/latest>. The primary artifact is the single-file installer `VOSR2Lite-Setup-v<X.Y.Z>.exe` (data volume embedded, published with `.sha256` and `.provenance.json`); a source bundle is also provided (`VOSR2-Lite-v<X.Y.Z>.zip` + `SHA256SUMS.txt` + CycloneDX SBOM). **Weights are not bundled** — fetch them with `python scripts/download_model.py`.
+- Official releases are cut on GitHub Releases: <https://github.com/ReSerendipity/VOSR2-Flash/releases/latest>. The primary artifact is the single-file installer `VOSR2Flash-Setup-v<X.Y.Z>.exe` (data volume embedded, published with `.sha256` and `.provenance.json`); a source bundle is also provided (`VOSR2-Flash-v<X.Y.Z>.zip` + `SHA256SUMS.txt` + CycloneDX SBOM). **Weights are not bundled** — fetch them with `python scripts/download_model.py`.
 
 ### Security, contributing, support
 

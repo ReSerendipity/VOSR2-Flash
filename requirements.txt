@@ -1,4 +1,4 @@
-# VOSR2-Lite 运行依赖
+# VOSR2-Flash 运行依赖
 #
 # 说明：上游 VOSR 官方锁定 torch 2.5.1+cu121，但该版本不支持 RTX 50 系
 # （sm_120）。本仓要求 torch 2.10.0（cu128，完整支持 sm_120）。

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VOSR2Lite",
+  "productName": "VOSR2Flash",
   "version": "1.0.1",
-  "identifier": "com.vosr2lite.desktop",
+  "identifier": "com.vosr2flash.desktop",
   "build": {
     "beforeDevCommand": "",
     "beforeBuildCommand": "",

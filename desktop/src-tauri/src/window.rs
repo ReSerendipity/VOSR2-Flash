@@ -1,6 +1,6 @@
 //! 窗口管理增强（对应指导文档任务 2）：
 //! - 窗口状态记忆：关闭/移动/缩放时记录大小、位置、最大化，下次启动恢复；
-//!   存储于 `%APPDATA%/VOSR2Lite/window_state.json`（见 [`crate::config::WindowState`]）。
+//!   存储于 `%APPDATA%/VOSR2Flash/window_state.json`（见 [`crate::config::WindowState`]）。
 //! - 外部链接：非本机地址不在 WebView 内跳转，改用系统默认浏览器打开
 //!   （`on_navigation` 拦截 + `on_new_window` 拦截 target=_blank / window.open）。
 //! - 桥接脚本注入：`initialization_script` 对壳页与后端页统一注入 desktop-bridge.js，
@@ -16,9 +16,9 @@ use crate::config::WindowState;
 /// 主窗口标签
 pub const MAIN_LABEL: &str = "main";
 /// 空闲标题
-pub const IDLE_TITLE: &str = "VOSR2 Lite 图像超分修复";
+pub const IDLE_TITLE: &str = "VOSR2 Flash 图像超分修复";
 /// 处理中标题
-pub const BUSY_TITLE: &str = "VOSR2 Lite - 处理中...";
+pub const BUSY_TITLE: &str = "VOSR2 Flash - 处理中...";
 /// 前端桥接脚本（编译期内嵌，运行时以 initialization_script 注入）
 pub const BRIDGE_JS: &str = include_str!("../../src/desktop-bridge.js");
 
@@ -281,8 +281,8 @@ mod tests {
 
     #[test]
     fn title_constants() {
-        assert_eq!(IDLE_TITLE, "VOSR2 Lite 图像超分修复");
-        assert_eq!(BUSY_TITLE, "VOSR2 Lite - 处理中...");
+        assert_eq!(IDLE_TITLE, "VOSR2 Flash 图像超分修复");
+        assert_eq!(BUSY_TITLE, "VOSR2 Flash - 处理中...");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! 本地崩溃遥测（形态包 X2 保留项 · 运维稳定性 P1#1）。
 //!
 //! 壳 panic 与 Python 后端异常退出各写一条 JSON 崩溃记录到 `logs/crashes/`
-//! （schema `vosr2lite-crash/1`）。隐私口径与产品定位一致：只落时间/类别/线程/
+//! （schema `vosr2flash-crash/1`）。隐私口径与产品定位一致：只落时间/类别/线程/
 //! 位置与消息摘要，不落用户数据与环境变量，无任何远端上报。
 //! 消费方：随壳日志一起人工排查（无远端上报，也没有 /metrics 聚合——VOSR2 未移植
 //! 家族仓的 crash_telemetry 聚合链路，保留文件形态即可满足取证需求）。
@@ -14,7 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::json;
 
 /// 崩溃记录 schema 版本（Python 侧按此校验）。
-pub const CRASH_SCHEMA: &str = "vosr2lite-crash/1";
+pub const CRASH_SCHEMA: &str = "vosr2flash-crash/1";
 
 static RECORD_SEQ: AtomicU64 = AtomicU64::new(0);
 

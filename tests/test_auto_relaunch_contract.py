@@ -19,7 +19,7 @@ def test_rust_passes_relaunch_flag():
 def test_nsis_detects_relaunch_and_execs_app():
     nsi = _read("scripts/installer/setup.nsi")
     assert '${StrStr} $0 "$CMDLINE" "/RELAUNCH"' in nsi, "NSIS 未检测 /RELAUNCH 标志"
-    assert r"""Exec '"$INSTDIR\VOSR2Lite.exe"'""" in nsi, (
+    assert r"""Exec '"$INSTDIR\VOSR2Flash.exe"'""" in nsi, (
         "NSIS 未在装完后拉起主程序（第 7 步自动重启缺失）"
     )
 

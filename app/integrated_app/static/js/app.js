@@ -1,4 +1,4 @@
-/* VOSR2-Lite 前端全局助手（window.VOSR2）。
+/* VOSR2-Flash 前端全局助手（window.VOSR2）。
  * api.get/post/postForm/del —— 统一信封解析，错误提取 error.message；
  * toast / theme / locale / escapeHtml / formatSize / formatTimestamp / displayFileName。
  */

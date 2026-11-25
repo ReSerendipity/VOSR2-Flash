@@ -1,4 +1,4 @@
-# 行为准则 — VOSR2-Lite
+# 行为准则 — VOSR2-Flash
 
 ## 我们的承诺
 

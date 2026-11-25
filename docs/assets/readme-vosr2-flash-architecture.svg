@@ -19,7 +19,7 @@
   </defs>
 
   <!-- Title -->
-  <text x="600" y="34" text-anchor="middle" font-size="20" font-weight="700" fill="#2b2622">VOSR2-Lite 架构总览</text>
+  <text x="600" y="34" text-anchor="middle" font-size="20" font-weight="700" fill="#2b2622">VOSR2-Flash 架构总览</text>
   <text x="600" y="56" text-anchor="middle" font-size="12.5" fill="#8a7a66">FastAPI · Jinja2 + HTMX 前端 · 懒加载 VOSR2 引擎 · SQLite 历史（本地 127.0.0.1）</text>
 
   <!-- Layer 1: Browser -->

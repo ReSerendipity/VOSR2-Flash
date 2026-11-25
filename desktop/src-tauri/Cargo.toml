@@ -1,7 +1,7 @@
 [package]
-name = "vosr2lite-desktop"
+name = "vosr2flash-desktop"
 version = "1.0.1"
-description = "VOSR2 Lite 桌面应用壳（Tauri v2）"
+description = "VOSR2 Flash 桌面应用壳（Tauri v2）"
 authors = ["ReSerendipity"]
 edition = "2021"
 rust-version = "1.70"

@@ -1,9 +1,9 @@
 ﻿#Requires -Version 5.1
 # scripts/build_desktop_bundle.ps1
-# 构建 VOSR2-Lite 桌面版发布资产（供 NSIS 安装器 scripts/installer/setup.nsi 分发）。
+# 构建 VOSR2-Flash 桌面版发布资产（供 NSIS 安装器 scripts/installer/setup.nsi 分发）。
 #
 # 产物（默认输出到 dist\desktop-release\）：
-#   VOSR2Lite-Data.7z.001..NNN  数据卷：app/（应用代码 + 便携 Python 运行时 + 模型）
+#   VOSR2Flash-Data.7z.001..NNN  数据卷：app/（应用代码 + 便携 Python 运行时 + 模型）
 #   SHA256SUMS.txt              全部产物清单
 #   manifest.json               产物元信息（分卷清单 / 体积 / 哈希）
 #   upload-list.txt             待上传文件列表
@@ -75,7 +75,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'portable_bundle_lib.ps1')
 
 # ---------------------------------------------------------------- 常量 ----
-$DataArchiveName = 'VOSR2Lite-Data.7z'
+$DataArchiveName = 'VOSR2Flash-Data.7z'
 $PayloadAppName = 'app'
 # 瘦包内置解释器目录名（无 torch）。环境装进去后目录名不变，只多出 torch——
 # 与壳 python_process.rs 的 detect_python_mode 及后端 _runtime_dir() 三处必须一致。
@@ -514,7 +514,7 @@ if (-not $ModelDir) { $ModelDir = Join-Path $Root 'model' }
 
 Write-Host ''
 Write-Host "==============================================" -ForegroundColor Cyan
-Write-Host " VOSR2-Lite 桌面发布包构建 v$Version" -ForegroundColor Cyan
+Write-Host " VOSR2-Flash 桌面发布包构建 v$Version" -ForegroundColor Cyan
 Write-Host " 分卷上限：$(Format-Vosr2Size $MaxPartBytes)（GitHub 单文件上限 $(Format-Vosr2Size $Limit)）" -ForegroundColor Cyan
 Write-Host "==============================================" -ForegroundColor Cyan
 
@@ -585,7 +585,7 @@ $upload = @()
 $volumeObjs = @()
 
 # ---------------------------------------------------------- 数据卷 ----
-# 更新路线已收敛为单一完整安装包：官网下载与「检查更新」都拿 VOSR2Lite-Setup-v<版本>.exe，
+# 更新路线已收敛为单一完整安装包：官网下载与「检查更新」都拿 VOSR2Flash-Setup-v<版本>.exe，
 # 不再产出 app-v<版本>.zip 代码增量包（见 desktop/README.md「更新契约」与 ADR-0005）。
 if ($buildSlim) {
     Write-Host "`n[瘦包] 应用代码 + 引导解释器（不含模型）" -ForegroundColor Yellow
@@ -684,22 +684,22 @@ if (-not $SkipSizeGate -and $sumTargets.Count -gt 0) {
 # ------------------------------------------------------ manifest ----
 $manifest = [ordered]@{
     schema              = 1
-    product             = 'VOSR2-Lite-Desktop'
+    product             = 'VOSR2-Flash-Desktop'
     app_version         = $Version
     arch                = 'win-x64'
     created_utc         = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
     volume_limit_bytes  = [long]$Limit
     max_part_bytes      = [long]$MaxPartBytes
-    installer           = 'VOSR2Lite-Setup-v' + $Version + '.exe'
+    installer           = 'VOSR2Flash-Setup-v' + $Version + '.exe'
     data_archive        = $DataArchiveName
-    unpack_note         = '数据分卷必须与安装器同目录；安装器用内嵌 7za 解 VOSR2Lite-Data.7z.001 到安装目录'
+    unpack_note         = '数据分卷必须与安装器同目录；安装器用内嵌 7za 解 VOSR2Flash-Data.7z.001 到安装目录'
     model_dirs          = @($ModelDirs)
     data_volumes        = @(
         foreach ($v in $volumeObjs) {
             [ordered]@{ index = $v.Index; file = $v.Name; bytes = [long]$v.Bytes; sha256 = $v.Sha256 }
         }
     )
-    update_package      = "VOSR2Lite-Setup-v$Version.exe"
+    update_package      = "VOSR2Flash-Setup-v$Version.exe"
 }
 Write-Vosr2Json -Object $manifest -Path (Join-Path $OutDir 'manifest.json')
 

@@ -1,11 +1,11 @@
 # NOTICE
 
-本文件列出 VOSR2-Lite 分发物中第三方组件的许可与归属。使用本项目前请同时阅读
+本文件列出 VOSR2-Flash 分发物中第三方组件的许可与归属。使用本项目前请同时阅读
 `docs/USER_AGREEMENT.md`。
 
 ## 本项目
 
-VOSR2-Lite — 基于 VOSR2 扩散模型的独立图像超分辨率工具箱。
+VOSR2-Flash — 基于 VOSR2 扩散模型的独立图像超分辨率工具箱。
 Copyright 2026 ReSerendipity。许可证：Apache-2.0（见 `LICENSE`）。
 
 本项目是独立的第三方社区工具，与 VOSR 论文作者所在机构（香港理工大学 / OPPO

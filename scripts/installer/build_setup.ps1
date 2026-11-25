@@ -1,5 +1,5 @@
 # scripts/installer/build_setup.ps1
-# VOSR2-Lite 安装包构建（TD-011）：一条命令出 Setup.exe + SHA256SUMS.txt + provenance.json。
+# VOSR2-Flash 安装包构建（TD-011）：一条命令出 Setup.exe + SHA256SUMS.txt + provenance.json。
 #
 # 为什么这么写：
 # - 安装包此前是「手工 makensis、产物 gitignore、无校验和、无 provenance」的 100 MB 文件，
@@ -9,11 +9,11 @@
 #
 # 用法（必须显式给数据卷，缺它会由 setup.nsi 的 !error 报出来）：
 #   pwsh -File scripts/installer/build_setup.ps1 `
-#     -DataVolume outputs/VOSR2Lite-Data.7z.001 `
-#     -ShellExe  scripts/installer/VOSR2Lite.exe `
+#     -DataVolume outputs/VOSR2Flash-Data.7z.001 `
+#     -ShellExe  scripts/installer/VOSR2Flash.exe `
 #     -Src7za    scripts/installer/7za.exe
 #
-# 产物：scripts/installer/VOSR2Lite-Setup-v<版本>.exe + SHA256SUMS.txt + *.provenance.json
+# 产物：scripts/installer/VOSR2Flash-Setup-v<版本>.exe + SHA256SUMS.txt + *.provenance.json
 
 [CmdletBinding()]
 param(
@@ -75,7 +75,7 @@ if (-not $epoch) { Fail '取不到 HEAD 提交时间（无法固定 SOURCE_DATE_
 $env:SOURCE_DATE_EPOCH = "$epoch"
 
 # ---- 4) 编译 ----
-$outExe = Join-Path $installerDir "VOSR2Lite-Setup-v$Version.exe"
+$outExe = Join-Path $installerDir "VOSR2Flash-Setup-v$Version.exe"
 Push-Location $repo
 try {
     & $makensis "/DAPP_VERSION=$Version" "/DSRC_DATA=$((Resolve-Path -LiteralPath $DataVolume).Path)" "/DSRC_7ZA=$((Resolve-Path -LiteralPath $Src7za).Path)" $nsi

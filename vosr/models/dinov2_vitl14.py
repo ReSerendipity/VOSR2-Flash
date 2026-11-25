@@ -2,7 +2,7 @@
 # Apache-2.0)：ViT-L/14 与 ViT-B/14 两种规模，直接加载官方 checkpoint。
 #
 # 来源：ComfyUI-VOSR2 节点的 models/dinov2.py（ylchen333, Apache-2.0），
-# 该文件本身是 Meta DINOv2 的本地复刻。VOSR2-Lite 适配：移除 comfy.ops
+# 该文件本身是 Meta DINOv2 的本地复刻。VOSR2-Flash 适配：移除 comfy.ops
 # 依赖（ComfyUI 专用），改用标准 nn 模块（state_dict 键与数值不受影响）。
 #
 # 为何不直接用 torch.hub.load：hub 路径会在 import/执行期拉取并执行缓存仓库

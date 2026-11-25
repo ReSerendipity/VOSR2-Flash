@@ -1,7 +1,7 @@
 //! 桌面更新（单一路线）：官网下载与「检查更新」拿到的是同一个完整安装包。
 //!
 //! 与旧「代码增量 + 原子换载」路线的区别：
-//! - 资产：`VOSR2Lite-Setup-v{version}.exe`（不是 app-v*.zip）
+//! - 资产：`VOSR2Flash-Setup-v{version}.exe`（不是 app-v*.zip）
 //! - 安装：下载 + SHA256 校验后静默运行 NSIS `/S`；安装器自带 KillRunning
 //!   宏会杀掉运行中的壳与 Python 子进程，再覆盖安装（runtime/model/data 保留）
 //! - 因此壳无法在安装后发事件——用户需手动重开应用；旧式的自动重启/回滚不适用
@@ -34,7 +34,7 @@ const AUTO_CHECK_MIN_INTERVAL: Duration = Duration::from_secs(10 * 60);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 /// 更新包资产命名模板（单一路线：官网与检查更新下同一个完整安装包）。
 /// NSIS 安装器自带 KillRunning 宏，能杀掉运行中的壳再覆盖安装，无需原子换载。
-const ASSET_TEMPLATE: &str = "VOSR2Lite-Setup-v{version}.exe";
+const ASSET_TEMPLATE: &str = "VOSR2Flash-Setup-v{version}.exe";
 
 // ===== 数据结构 =====
 
@@ -184,7 +184,7 @@ fn parse_semver(raw: &str) -> Result<semver::Version> {
 fn build_http_client(timeout: Duration) -> Result<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
         .timeout(timeout)
-        .user_agent("VOSR2Lite-Desktop");
+        .user_agent("VOSR2Flash-Desktop");
     if let Some(proxy) = resolve_proxy() {
         log::info!("网络请求使用代理: {proxy}");
         builder = builder.proxy(reqwest::Proxy::all(&proxy).context("代理地址无效")?);
@@ -255,7 +255,7 @@ async fn fetch_github_release(
     let resp = client
         .get(&url)
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "VOSR2Lite-Desktop")
+        .header("User-Agent", "VOSR2Flash-Desktop")
         .send()
         .await
         .with_context(|| format!("请求 GitHub API 失败: {url}"))?;
@@ -284,7 +284,7 @@ async fn fetch_latest_release(
     let resp = client
         .get(&url)
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "VOSR2Lite-Desktop")
+        .header("User-Agent", "VOSR2Flash-Desktop")
         .send()
         .await
         .with_context(|| format!("请求 GitHub API 失败: {url}"))?;
@@ -351,7 +351,7 @@ async fn fetch_sha256(client: &reqwest::Client, release_body: Option<&str>, sha_
     if !sha_url.is_empty() {
         let resp = client
             .get(sha_url)
-            .header("User-Agent", "VOSR2Lite-Desktop")
+            .header("User-Agent", "VOSR2Flash-Desktop")
             .send()
             .await
             .context("下载 sha256 文件失败")?;
@@ -402,7 +402,7 @@ fn parse_flat_update(raw: &serde_json::Value, current: &str) -> Result<Option<Up
 async fn check_custom_source(client: &reqwest::Client, url: &str, current: &str) -> Result<Option<UpdateInfo>> {
     let raw: serde_json::Value = client
         .get(url)
-        .header("User-Agent", "VOSR2Lite-Desktop")
+        .header("User-Agent", "VOSR2Flash-Desktop")
         .send()
         .await
         .with_context(|| format!("请求更新服务器失败: {url}"))?
@@ -579,7 +579,7 @@ fn emit_error(app: &AppHandle, message: impl Into<String>) {
 async fn download(client: &reqwest::Client, url: &str, dest: &Path, total: u64, app: &AppHandle) -> Result<u64> {
     let resp = client
         .get(url)
-        .header("User-Agent", "VOSR2Lite-Desktop")
+        .header("User-Agent", "VOSR2Flash-Desktop")
         .send()
         .await
         .context("连接下载服务器失败")?;
@@ -801,13 +801,13 @@ mod tests {
             body: Some(format!("## 修复\n- sha256: {}", "a".repeat(64))),
             assets: vec![
                 GhAsset {
-                    name: format!("VOSR2Lite-Setup-v{}.exe", normalize_version(tag)),
+                    name: format!("VOSR2Flash-Setup-v{}.exe", normalize_version(tag)),
                     url: "https://example.com/setup.exe".into(),
                     browser_download_url: Some("https://example.com/setup.exe".into()),
                     size: Some(1024),
                 },
                 GhAsset {
-                    name: format!("VOSR2Lite-Setup-v{}.exe.sha256", normalize_version(tag)),
+                    name: format!("VOSR2Flash-Setup-v{}.exe.sha256", normalize_version(tag)),
                     url: "https://example.com/setup.exe.sha256".into(),
                     browser_download_url: Some("https://example.com/setup.exe.sha256".into()),
                     size: Some(65),
@@ -840,7 +840,7 @@ mod tests {
     fn resolve_assets_rejects_legacy_increment_zip() {
         // 单一路线：只有完整安装包算更新资产，旧的 app-v*.zip 不再被接受
         let mut release = fixture("v1.5.2");
-        release.assets.retain(|a| !a.name.starts_with("VOSR2Lite-Setup"));
+        release.assets.retain(|a| !a.name.starts_with("VOSR2Flash-Setup"));
         assert!(resolve_assets(&release).is_err(), "只剩增量 zip 时应报更新包不存在");
     }
 
@@ -873,7 +873,7 @@ mod tests {
 
     #[test]
     fn sha256_known_vector() {
-        let dir = std::env::temp_dir().join(format!("vosr2_lite_sha_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vosr2_flash_sha_{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let p = dir.join("abc.bin");
         fs::write(&p, b"abc").unwrap();

@@ -1,4 +1,4 @@
-# 安全策略 — VOSR2-Lite
+# 安全策略 — VOSR2-Flash
 
 ## 报告漏洞
 
@@ -7,7 +7,7 @@
 请使用 GitHub 的私密漏洞报告入口：
 
 ```text
-https://github.com/ReSerendipity/VOSR2-Lite/security/advisories/new
+https://github.com/ReSerendipity/VOSR2-Flash/security/advisories/new
 ```
 
 也可在仓库的 **Security** 标签页选择「Report a vulnerability」。

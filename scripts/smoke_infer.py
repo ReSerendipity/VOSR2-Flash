@@ -32,7 +32,7 @@ from app.integrated_app.engines.vosr2_engine import (  # noqa: E402
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="VOSR2-Lite CLI 推理冒烟")
+    parser = argparse.ArgumentParser(description="VOSR2-Flash CLI 推理冒烟")
     parser.add_argument("--input", "-i", required=True, help="输入图片路径")
     parser.add_argument("--output-dir", "-o", default="outputs", help="输出目录（默认 outputs/）")
     parser.add_argument(

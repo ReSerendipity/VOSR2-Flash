@@ -90,7 +90,7 @@ mod tests {
     #[test]
     fn whitelist_dir_covers_children() {
         let store = DraggedFiles::default();
-        let dir = std::env::temp_dir().join(format!("vosr2lite_drag_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vosr2flash_drag_{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         store.allow_paths(vec![dir.clone()]);
         assert!(store.is_allowed(&dir.join("sub/x.png")));
@@ -107,7 +107,7 @@ mod tests {
 
     #[test]
     fn validate_accepts_normal_file_and_rejects_others() {
-        let dir = std::env::temp_dir().join(format!("vosr2lite_drag_val_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vosr2flash_drag_val_{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         // 目录 → 拒绝
         assert!(validate_dragged_file(&dir).is_err());

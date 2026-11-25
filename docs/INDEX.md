@@ -1,4 +1,4 @@
-# VOSR2-Lite 全仓文档总索引
+# VOSR2-Flash 全仓文档总索引
 
 > 最后复核：2026-11-10 ｜ 维护者：文档治理轮（WO-DOC-S01）
 > 治理规范：[ReSerendipity/.github/governance](https://github.com/ReSerendipity/.github/tree/main/governance) §12.1 / §12.5 / §13.1

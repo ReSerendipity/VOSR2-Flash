@@ -1,4 +1,4 @@
-# 发布 / 回滚 规范（VOSR2-Lite）
+# 发布 / 回滚 规范（VOSR2-Flash）
 
 > **来源与权威**：公共条款见 `ReSerendipity/.github` 仓库 `REPOSITORY_GUIDELINES.md` §10（发布 / 分发统一规范）。
 > 本文件是本仓本地化副本：公共条款（远端优先、tag 驱动、版本位一致、不可变标签、无 GPG；
@@ -51,12 +51,12 @@
 
 | 产物 | 构建位置 | 标签 / 命名 | 完整性手段 |
 |---|---|---|---|
-| 源码发布包 `VOSR2-Lite-v<X.Y.Z>.zip` | 远端（`release.yml`，`git archive`，仅 tracked 文件） | GitHub Release 资产，不可变（已发布资产不覆盖） | `SHA256SUMS.txt` + CycloneDX SBOM + SLSA build provenance |
+| 源码发布包 `VOSR2-Flash-v<X.Y.Z>.zip` | 远端（`release.yml`，`git archive`，仅 tracked 文件） | GitHub Release 资产，不可变（已发布资产不覆盖） | `SHA256SUMS.txt` + CycloneDX SBOM + SLSA build provenance |
 
 - **资产清单**：
-  - `VOSR2-Lite-v<X.Y.Z>.zip`（tracked 源码；模型权重、`data/`、`outputs/`、`logs/` 不入库也不打包）
+  - `VOSR2-Flash-v<X.Y.Z>.zip`（tracked 源码；模型权重、`data/`、`outputs/`、`logs/` 不入库也不打包）
   - `SHA256SUMS.txt`（对 zip 计算）
-  - `VOSR2-Lite-v<X.Y.Z>-sbom.cdx.json`（CycloneDX，基于 `requirements.txt`）
+  - `VOSR2-Flash-v<X.Y.Z>-sbom.cdx.json`（CycloneDX，基于 `requirements.txt`）
   - Release 页 SLSA provenance（`actions/attest-build-provenance` 绑定 zip digest）
 - **用户校验**：`sha256sum -c SHA256SUMS.txt`；SBOM 供供应链审计；provenance 证明 zip
   由本仓 Actions 构建。
@@ -70,7 +70,7 @@
   2. 发布包完整性校验失败（SHA-256 与 `SHA256SUMS.txt` 不符）。
 - **执行**：`git revert <bad-release-commit>`（保历史、可再 forward）；配置回滚
   `git revert` 对应 `config.yaml`；发布资产不可变——用户按**上一个 tag 的 Release 资产
-  重新下载并替换**（重下 `VOSR2-Lite-v<上一版>.zip` → 校验 SHA-256 → 替换安装目录）。
+  重新下载并替换**（重下 `VOSR2-Flash-v<上一版>.zip` → 校验 SHA-256 → 替换安装目录）。
 - **破坏性动作**：重指向 / 删除 tag、移动任何远端 ref 须仓库所有者单独授权（§10.2）。
 - **回滚后验证**：`python scripts/smoke_infer.py -i <test.png> -o outputs/` 跑通一次真实推理；
   Web UI 健康接口 `/api/system/health` 返回 200 且响应体含 `data.gpu` 与 `data.queue` 字段。
@@ -106,7 +106,7 @@
 | 版本一致性校验入口 | `.github/workflows/` | `release.yml`「版本一致性校验」步骤（tag == pyproject == version.json） |
 | 自动化方式 | `.github/workflows/` | 手动 tag（无 release-please） |
 | 发布 workflow 文件名 | `.github/workflows/` | `release.yml` |
-| 产物形态与标签规则 | 构建 workflow | `VOSR2-Lite-v<X.Y.Z>.zip`（`git archive` tracked 源码，不可变） |
+| 产物形态与标签规则 | 构建 workflow | `VOSR2-Flash-v<X.Y.Z>.zip`（`git archive` tracked 源码，不可变） |
 | 完整性手段 | Release 资产清单 | `SHA256SUMS.txt` + CycloneDX SBOM + SLSA provenance |
 | 回滚判定阈值 | 运行手册 / 监控 | 见 §5（用户侧 P0/P1 故障 / 校验失败） |
 | 回滚后验证命令 | `tests/smoke` 等 | `python scripts/smoke_infer.py -i <test.png> -o outputs/` |

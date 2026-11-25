@@ -1,1 +1,1 @@
-"""VOSR2-Lite 引擎包。"""
+"""VOSR2-Flash 引擎包。"""

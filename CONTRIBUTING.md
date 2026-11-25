@@ -1,6 +1,6 @@
 # 贡献指南（CONTRIBUTING）
 
-感谢参与 VOSR2-Lite。提交前请阅读本文件与根目录 `AGENTS.md`。
+感谢参与 VOSR2-Flash。提交前请阅读本文件与根目录 `AGENTS.md`。
 
 ## 提交规范
 

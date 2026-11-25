@@ -1,6 +1,6 @@
-"""安装包（Setup.exe）溯源与校验工具 —— VOSR2-Lite TD-011 代码侧。
+"""安装包（Setup.exe）溯源与校验工具 —— VOSR2-Flash TD-011 代码侧。
 
-背景（TD-011）：主分发物 `VOSR2Lite-Setup-v<ver>.exe` 一直是**本地手工构建、不入库、
+背景（TD-011）：主分发物 `VOSR2Flash-Setup-v<ver>.exe` 一直是**本地手工构建、不入库、
 无 SHA256、无 provenance、无代码签名**的 100 MB 文件。签名需要采购证书（属主明确不买），
 因此退而求其次，把"投毒可溯源"这条补上：
 
@@ -164,7 +164,7 @@ def build_provenance(
             "commit": commit,
             "tree": tree,
             "dirty": dirty,
-            "repository": "https://github.com/ReSerendipity/VOSR2-Lite",
+            "repository": "https://github.com/ReSerendipity/VOSR2-Flash",
         },
         "builder": {
             "tool": "makensis (NSIS)",
@@ -297,11 +297,11 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="VOSR2-Lite 安装包溯源与校验")
+    parser = argparse.ArgumentParser(description="VOSR2-Flash 安装包溯源与校验")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     w = sub.add_parser("write", help="为已构建的安装包生成 provenance.json 与 SHA256SUMS.txt")
-    w.add_argument("--subject", required=True, help="安装包路径（如 VOSR2Lite-Setup-v0.2.1.exe）")
+    w.add_argument("--subject", required=True, help="安装包路径（如 VOSR2Flash-Setup-v0.2.1.exe）")
     w.add_argument("--version", required=True)
     w.add_argument("--repo", default=".", help="仓库根（取 commit/tree/dirty）")
     w.add_argument("--input", action="append", help="构建输入（数据卷 / 壳 exe / 7za），可多次传")

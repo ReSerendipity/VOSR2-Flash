@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     {% set csp_nonce = csp_nonce | default('') %}
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'{% if csp_nonce %} 'nonce-{{ csp_nonce }}'{% else %} 'unsafe-inline'{% endif %}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self' data:;">
-    <title>{% block title %}VOSR2-Lite{% endblock %}</title>
+    <title>{% block title %}VOSR2-Flash{% endblock %}</title>
     <script nonce="{{ csp_nonce | default('') }}">
         (function() {
             var saved = localStorage.getItem('vosr2-theme');
@@ -92,7 +92,7 @@
         </button>
         <div class="sv-sys-widget-body collapsed" id="sysWidgetBody">
             <span class="sw-item"><span class="sv-status-dot online" id="statusDot"></span></span>
-            <span class="sw-item sw-item-hide-mobile">VOSR2-Lite v{{ app_version | default('?') }}</span>
+            <span class="sw-item sw-item-hide-mobile">VOSR2-Flash v{{ app_version | default('?') }}</span>
             <span class="sw-item" id="statusModel">{{ t('system.not_loaded') }}</span>
             <span class="sw-item" id="statusGpu">GPU: --</span>
         </div>

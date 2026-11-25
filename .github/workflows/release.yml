@@ -1,5 +1,5 @@
 # .github/workflows/release.yml
-# VOSR2-Lite GitHub Release 发布链（公共条款见 ReSerendipity/.github REPOSITORY_GUIDELINES.md §10）。
+# VOSR2-Flash GitHub Release 发布链（公共条款见 ReSerendipity/.github REPOSITORY_GUIDELINES.md §10）。
 #
 # 流程：tag v* 推送（或 workflow_dispatch 手动触发）→ 版本一致性门禁
 #（tag == pyproject.toml project.version == version.json version，漂一处即失败）
@@ -76,8 +76,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="VOSR2-Lite-v${version}.zip"
-          git archive --format=zip --prefix="VOSR2-Lite-v${version}/" -o "${ZIP}" "${tag}"
+          ZIP="VOSR2-Flash-v${version}.zip"
+          git archive --format=zip --prefix="VOSR2-Flash-v${version}/" -o "${ZIP}" "${tag}"
           echo "== zip contents (tail) =="
           unzip -l "${ZIP}" | tail -n 5
           du -h "${ZIP}"
@@ -86,7 +86,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sha256sum "VOSR2-Lite-v${version}.zip" > SHA256SUMS.txt
+          sha256sum "VOSR2-Flash-v${version}.zip" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       # SBOM 基于 requirements.txt（cyclonedx-py，版本钉死可复现）。
@@ -95,14 +95,14 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --quiet --disable-pip-version-check "cyclonedx-bom==7.5.0"
-          cyclonedx-py requirements requirements.txt -o "VOSR2-Lite-v${version}-sbom.cdx.json"
-          python -c "import json; d=json.load(open('VOSR2-Lite-v${version}-sbom.cdx.json')); assert d['bomFormat']=='CycloneDX'; print('SBOM ok: specVersion', d['specVersion'], '| components', len(d.get('components', [])))"
+          cyclonedx-py requirements requirements.txt -o "VOSR2-Flash-v${version}-sbom.cdx.json"
+          python -c "import json; d=json.load(open('VOSR2-Flash-v${version}-sbom.cdx.json')); assert d['bomFormat']=='CycloneDX'; print('SBOM ok: specVersion', d['specVersion'], '| components', len(d.get('components', [])))"
 
       # SLSA provenance：绑定 zip 的 digest（与 TTS/SeedVR2 口径一致）。
       - name: 生成 build provenance attestation（SLSA）
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: VOSR2-Lite-v${{ steps.version.outputs.version }}.zip
+          subject-path: VOSR2-Flash-v${{ steps.version.outputs.version }}.zip
 
       - name: 创建 draft Release（存在则补传缺失资产，不覆盖既有 notes）
         env:
@@ -110,16 +110,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="VOSR2-Lite-v${version}.zip"
-          SBOM="VOSR2-Lite-v${version}-sbom.cdx.json"
+          ZIP="VOSR2-Flash-v${version}.zip"
+          SBOM="VOSR2-Flash-v${version}-sbom.cdx.json"
           ASSETS=("${ZIP}" "SHA256SUMS.txt" "${SBOM}")
           NOTES="${RUNNER_TEMP}/release-notes.md"
           PREV_TAG="$(git tag --sort=-version:refname | grep -E '^v' | sed -n '2p' || true)"
 
           cat > "${NOTES}" <<EOF
-          # VOSR2-Lite v${version}
+          # VOSR2-Flash v${version}
 
-          VOSR2-Lite 独立图像超分辨率工具箱发布包（桌面安装包 + tracked 源码 + 完整性清单）。
+          VOSR2-Flash 独立图像超分辨率工具箱发布包（桌面安装包 + tracked 源码 + 完整性清单）。
 
           > 资产不可变：已发布资产不会被覆盖，需要修复请发新版本。
 
@@ -127,11 +127,11 @@ jobs:
 
           | 资产 | 说明 |
           |---|---|
-          | \`VOSR2Lite-Setup-v${version}.exe\` | **普通用户主分发物**：单文件安装包（由 \`desktop-installer.yml\` 另挂在同 tag） |
-          | \`VOSR2Lite-Setup-v${version}.exe.sha256\` / \`.provenance.json\` | 安装包校验和与构建溯源 |
-          | \`VOSR2-Lite-v${version}.zip\` | tracked 源码包（\`git archive\`；模型权重不入包） |
+          | \`VOSR2Flash-Setup-v${version}.exe\` | **普通用户主分发物**：单文件安装包（由 \`desktop-installer.yml\` 另挂在同 tag） |
+          | \`VOSR2Flash-Setup-v${version}.exe.sha256\` / \`.provenance.json\` | 安装包校验和与构建溯源 |
+          | \`VOSR2-Flash-v${version}.zip\` | tracked 源码包（\`git archive\`；模型权重不入包） |
           | \`SHA256SUMS.txt\` | 源码 zip 的 SHA-256 校验和 |
-          | \`VOSR2-Lite-v${version}-sbom.cdx.json\` | CycloneDX SBOM（基于 \`requirements.txt\`） |
+          | \`VOSR2-Flash-v${version}-sbom.cdx.json\` | CycloneDX SBOM（基于 \`requirements.txt\`） |
           |（Release 页 SLSA provenance） | \`actions/attest-build-provenance\` 绑定 zip digest |
 
           校验命令：
@@ -142,7 +142,7 @@ jobs:
 
           ## 桌面版安装（推荐）
 
-          1. 下载 \`VOSR2Lite-Setup-v${version}.exe\` 并双击安装；覆盖安装保留历史、模型与已装环境。
+          1. 下载 \`VOSR2Flash-Setup-v${version}.exe\` 并双击安装；覆盖安装保留历史、模型与已装环境。
           2. 首次启动进入「下载管理」页，按需安装运行环境（torch cu128）与模型权重。
           3. 装完手动重开即可使用；「检查更新」下载的是同一个完整安装包，SHA256 校验后静默覆盖安装。
 
@@ -156,7 +156,7 @@ jobs:
           vosr2 restore -i photo.jpg -o outputs -u 4
           \`\`\`
 
-          开始菜单也有「VOSR2 Lite CLI」快捷方式（打开命令行并运行 \`vosr2 --help\`）。
+          开始菜单也有「VOSR2 Flash CLI」快捷方式（打开命令行并运行 \`vosr2 --help\`）。
 
           命令族：\`restore\`（单图/批量）、\`models status\`、\`system status\`、\`history list/show\`。
           \`--json\` 输出稳定 JSON 信封，退出码 0/1/2/3，供脚本与 AI agent 自动化调用。
@@ -164,7 +164,7 @@ jobs:
 
           ## 源码安装（开发者）
 
-          1. 下载 \`VOSR2-Lite-v${version}.zip\`，先执行上方 SHA-256 校验。
+          1. 下载 \`VOSR2-Flash-v${version}.zip\`，先执行上方 SHA-256 校验。
           2. 解压，按 README「快速上手」安装依赖：\`pip install -r requirements.txt\`
              （torch 需 CUDA 版 cu128，RTX 50 系必须，见 README）。
           3. 下载模型权重（不入包）：\`python scripts/download_model.py\`（约 6.6 GB，仅权重）。
@@ -197,7 +197,7 @@ jobs:
             done
           else
             gh release create "${tag}" "${ASSETS[@]}" --draft --verify-tag \
-              --title "VOSR2-Lite ${tag}" --notes-file "${NOTES}"
+              --title "VOSR2-Flash ${tag}" --notes-file "${NOTES}"
           fi
 
           echo "== release assets =="

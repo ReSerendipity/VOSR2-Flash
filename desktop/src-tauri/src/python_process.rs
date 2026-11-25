@@ -452,7 +452,7 @@ mod tests {
 
     /// 造一个带指定解释器子目录的临时 app 目录；返回 (app_dir, 清理闭包所需路径)
     fn make_app_dir(tag: &str, subdir: Option<&str>) -> std::path::PathBuf {
-        let base = std::env::temp_dir().join(format!("vosr2lite-mode-{}-{}", tag, std::process::id()));
+        let base = std::env::temp_dir().join(format!("vosr2flash-mode-{}-{}", tag, std::process::id()));
         if let Some(sub) = subdir {
             let dir = base.join(sub);
             std::fs::create_dir_all(&dir).expect("创建子目录");

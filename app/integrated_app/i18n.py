@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2026 ReSerendipity
 # SPDX-License-Identifier: Apache-2.0
-"""VOSR2-Lite i18n 模块（家族模式精简版）。
+"""VOSR2-Flash i18n 模块（家族模式精简版）。
 
 - 语言包为嵌套 JSON（locales/*.json），查找时按点号键扁平化；
 - 查找顺序：当前语言 -> 默认语言 -> key 本身；

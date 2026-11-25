@@ -1,6 +1,6 @@
-﻿; VOSR2 Lite 桌面版 NSIS 安装器
+﻿; VOSR2 Flash 桌面版 NSIS 安装器
 ; 编译：makensis /DAPP_VERSION=0.2.1 -DSRC_7ZA="C:\Program Files\7-Zip\7z.exe" setup.nsi
-; 产物：VOSR2Lite-Setup-v<版本>.exe（需与数据分卷 VOSR2Lite-Data.7z.001.. 同目录分发）
+; 产物：VOSR2Flash-Setup-v<版本>.exe（需与数据分卷 VOSR2Flash-Data.7z.001.. 同目录分发）
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
@@ -15,17 +15,17 @@ ${Using:StrFunc} UnStrRep
   !define APP_VERSION "0.4.4"
 !endif
 
-Name "VOSR2 Lite 桌面版"
-OutFile "VOSR2Lite-Setup-v${APP_VERSION}.exe"
-InstallDir "$LOCALAPPDATA\Programs\VOSR2Lite"
-InstallDirRegKey HKCU "Software\VOSR2Lite" "InstallDir"
+Name "VOSR2 Flash 桌面版"
+OutFile "VOSR2Flash-Setup-v${APP_VERSION}.exe"
+InstallDir "$LOCALAPPDATA\Programs\VOSR2Flash"
+InstallDirRegKey HKCU "Software\VOSR2Flash" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 CRCCheck on
-BrandingText "VOSR2 Lite"
+BrandingText "VOSR2 Flash"
 
-!define DATA_PREFIX "VOSR2Lite-Data.7z"
-!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VOSR2Lite"
+!define DATA_PREFIX "VOSR2Flash-Data.7z"
+!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VOSR2Flash"
 
 ; 图标路径相对 setup.nsi 所在目录（scripts/installer/），克隆后无需改路径即可编译
 !ifndef APP_ICON
@@ -43,12 +43,12 @@ Var StartMenuFolder
 Var TOOLSDIR
 Var HAD_USER_CONFIG
 
-; ---------- 终止运行中的 VOSR2 Lite（壳 + 其 Python 子进程）----------
+; ---------- 终止运行中的 VOSR2 Flash（壳 + 其 Python 子进程）----------
 !macro KillRunning
-  DetailPrint "检测到 VOSR2 Lite 正在运行，正在自动终止..."
-  nsExec::ExecToLog 'taskkill /f /im VOSR2Lite.exe'
+  DetailPrint "检测到 VOSR2 Flash 正在运行，正在自动终止..."
+  nsExec::ExecToLog 'taskkill /f /im VOSR2Flash.exe'
   Sleep 1500
-  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -File "$TOOLSDIR\killvosr2lite.ps1"'
+  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -File "$TOOLSDIR\killvosr2flash.ps1"'
   Sleep 1500
 !macroend
 
@@ -130,17 +130,17 @@ FunctionEnd
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_STARTMENU "Application" $StartMenuFolder
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\VOSR2Lite.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "立即运行 VOSR2 Lite"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\VOSR2Flash.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "立即运行 VOSR2 Flash"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
 ; ---------- 安装 ----------
-Section "VOSR2 Lite 桌面版" SEC_APP
+Section "VOSR2 Flash 桌面版" SEC_APP
   ; 自建临时工具目录（不依赖 $PLUGINSDIR：NSIS 3.10 实测该变量可能为空）
-  StrCpy $TOOLSDIR "$TEMP\vosr2lite-tools"
+  StrCpy $TOOLSDIR "$TEMP\vosr2flash-tools"
   RMDir /r "$TOOLSDIR"
   CreateDirectory "$TOOLSDIR"
   SetOutPath "$TOOLSDIR"
@@ -150,7 +150,7 @@ Section "VOSR2 Lite 桌面版" SEC_APP
   File /oname=7za.exe "${SRC_7ZA}"
   ; 单文件安装包：数据分卷直接内嵌（瘦包已不带环境/模型，体积可接受）
   File /oname=${DATA_PREFIX}.001 "${SRC_DATA}"
-  File "killvosr2lite.ps1"
+  File "killvosr2flash.ps1"
 
   !insertmacro KillRunning
 
@@ -191,15 +191,15 @@ Section "VOSR2 Lite 桌面版" SEC_APP
 
   ; 数据卷是旧基线，此处用安装器内嵌文件覆盖为最新壳/版本元数据（壳更新无需重打数据卷）
   SetOutPath "$INSTDIR"
-  File "VOSR2Lite.exe"
+  File "VOSR2Flash.exe"
   ; CLI 启动器：内嵌 shim + 注册当前用户 PATH，任意目录可直接敲 vosr2
   File "vosr2.cmd"
   Call AddToUserPath
   SetOutPath "$INSTDIR\app"
   File "..\..\version.json"
 
-  ${IfNot} ${FileExists} "$INSTDIR\VOSR2Lite.exe"
-    MessageBox MB_ICONSTOP "安装异常：未找到 VOSR2Lite.exe，安装可能不完整。"
+  ${IfNot} ${FileExists} "$INSTDIR\VOSR2Flash.exe"
+    MessageBox MB_ICONSTOP "安装异常：未找到 VOSR2Flash.exe，安装可能不完整。"
     Abort
   ${EndIf}
   ${IfNot} ${FileExists} "$INSTDIR\app\start_portable.py"
@@ -210,18 +210,18 @@ Section "VOSR2 Lite 桌面版" SEC_APP
   ; 快捷方式（开始菜单 + 桌面）
   !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
     CreateDirectory "$SMPROGRAMS\$StartMenuFolder"
-    CreateShortCut "$SMPROGRAMS\$StartMenuFolder\VOSR2 Lite.lnk" "$INSTDIR\VOSR2Lite.exe"
+    CreateShortCut "$SMPROGRAMS\$StartMenuFolder\VOSR2 Flash.lnk" "$INSTDIR\VOSR2Flash.exe"
     ; CLI 快捷方式：打开命令行窗口并运行 shim，方便发现 CLI
-    CreateShortCut "$SMPROGRAMS\$StartMenuFolder\VOSR2 Lite CLI.lnk" "$SYSDIR\cmd.exe" '/k "$INSTDIR\vosr2.cmd" --help'
+    CreateShortCut "$SMPROGRAMS\$StartMenuFolder\VOSR2 Flash CLI.lnk" "$SYSDIR\cmd.exe" '/k "$INSTDIR\vosr2.cmd" --help'
   !insertmacro MUI_STARTMENU_WRITE_END
-  CreateShortCut "$DESKTOP\VOSR2 Lite.lnk" "$INSTDIR\VOSR2Lite.exe"
+  CreateShortCut "$DESKTOP\VOSR2 Flash.lnk" "$INSTDIR\VOSR2Flash.exe"
 
   ; 注册表（卸载信息）
-  WriteRegStr HKCU "Software\VOSR2Lite" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "VOSR2 Lite 桌面版"
+  WriteRegStr HKCU "Software\VOSR2Flash" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "VOSR2 Flash 桌面版"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "ReSerendipity"
-  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\VOSR2Lite.exe"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\VOSR2Flash.exe"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
@@ -234,38 +234,38 @@ Section "VOSR2 Lite 桌面版" SEC_APP
   ; 普通安装不带该标志，不受影响。用 $CMDLINE + StrStr 检测为主程序名留通用性。
   ${StrStr} $0 "$CMDLINE" "/RELAUNCH"
   ${If} $0 != ""
-    DetailPrint "更新安装完成，正在重新启动 VOSR2 Lite…"
-    Exec '"$INSTDIR\VOSR2Lite.exe"'
+    DetailPrint "更新安装完成，正在重新启动 VOSR2 Flash…"
+    Exec '"$INSTDIR\VOSR2Flash.exe"'
   ${EndIf}
   RMDir /r "$TOOLSDIR"
 SectionEnd
 
 ; ---------- 版本信息 ----------
 VIProductVersion "${APP_VERSION}.0"
-VIAddVersionKey "ProductName" "VOSR2 Lite 桌面版"
+VIAddVersionKey "ProductName" "VOSR2 Flash 桌面版"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
-VIAddVersionKey "FileDescription" "VOSR2 Lite 桌面版安装程序"
+VIAddVersionKey "FileDescription" "VOSR2 Flash 桌面版安装程序"
 VIAddVersionKey "FileVersion" "${APP_VERSION}"
 VIAddVersionKey "LegalCopyright" "Apache-2.0 · ReSerendipity"
 
 ; ---------- 卸载 ----------
 Section "Uninstall"
-  StrCpy $TOOLSDIR "$TEMP\vosr2lite-tools"
+  StrCpy $TOOLSDIR "$TEMP\vosr2flash-tools"
   RMDir /r "$TOOLSDIR"
   CreateDirectory "$TOOLSDIR"
   SetOutPath "$TOOLSDIR"
-  File "killvosr2lite.ps1"
+  File "killvosr2flash.ps1"
 
   !insertmacro KillRunning
 
-  Delete "$DESKTOP\VOSR2 Lite.lnk"
+  Delete "$DESKTOP\VOSR2 Flash.lnk"
   !insertmacro MUI_STARTMENU_GETFOLDER Application $StartMenuFolder
-  Delete "$SMPROGRAMS\$StartMenuFolder\VOSR2 Lite.lnk"
-  Delete "$SMPROGRAMS\$StartMenuFolder\VOSR2 Lite CLI.lnk"
+  Delete "$SMPROGRAMS\$StartMenuFolder\VOSR2 Flash.lnk"
+  Delete "$SMPROGRAMS\$StartMenuFolder\VOSR2 Flash CLI.lnk"
   RMDir "$SMPROGRAMS\$StartMenuFolder"
   ; CLI 全局命令：从当前用户 PATH 精确移除安装目录（先删注册表键前处理）
   Call un.RemoveFromUserPath
-  DeleteRegKey HKCU "Software\VOSR2Lite"
+  DeleteRegKey HKCU "Software\VOSR2Flash"
   DeleteRegKey HKCU "${UNINST_KEY}"
 
   ; 删除安装目录（循环重试 30 秒，等待句柄释放）

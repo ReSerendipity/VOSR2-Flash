@@ -130,7 +130,7 @@ class VOSR2Engine(WeightsMixin, LoaderMixin, SamplingMixin):
         t0 = time.time()
         if not torch.cuda.is_available():
             raise RuntimeError(
-                "未检测到可用的 NVIDIA CUDA GPU。VOSR2-Lite 需要 CUDA 显卡"
+                "未检测到可用的 NVIDIA CUDA GPU。VOSR2-Flash 需要 CUDA 显卡"
                 "（≥8GB 显存跑 1.4B one-step）；CPU 推理不在支持范围。"
             )
         self.device = self.device_pref if self.device_pref in ("cuda", "cpu") else "cuda"

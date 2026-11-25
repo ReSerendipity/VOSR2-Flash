@@ -58,7 +58,7 @@ def test_project_root_resolution():
 
     assert os.path.isfile(os.path.join(PROJECT_ROOT, "config.yaml")), PROJECT_ROOT
     assert os.path.isdir(os.path.join(PROJECT_ROOT, "app")), PROJECT_ROOT
-    assert os.path.basename(PROJECT_ROOT) == "VOSR2-Lite", PROJECT_ROOT
+    assert os.path.basename(PROJECT_ROOT) == "VOSR2-Flash", PROJECT_ROOT
 
 
 def test_arg_defaults_merge(tmp_path):

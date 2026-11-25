@@ -1,8 +1,8 @@
 {
-  "name": "vosr2lite-desktop",
+  "name": "vosr2flash-desktop",
   "version": "1.0.1",
   "private": true,
-  "description": "VOSR2 Lite 桌面应用壳",
+  "description": "VOSR2 Flash 桌面应用壳",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",

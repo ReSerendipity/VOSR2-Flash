@@ -1,4 +1,4 @@
-//! 配置管理：应用共享目录（`%APPDATA%/VOSR2Lite`）、壳配置（更新设置/通知设置）
+//! 配置管理：应用共享目录（`%APPDATA%/VOSR2Flash`）、壳配置（更新设置/通知设置）
 //! 与窗口状态（大小/位置/最大化）的持久化读写。
 //!
 //! 文件布局：
@@ -15,9 +15,9 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 /// 应用数据目录名（位于 `%APPDATA%` 下）
-pub const APP_DATA_DIR_NAME: &str = "VOSR2Lite";
+pub const APP_DATA_DIR_NAME: &str = "VOSR2Flash";
 
-/// 返回 `%APPDATA%/VOSR2Lite`，必要时创建。配置缺失 `APPDATA` 时回退到 home 目录。
+/// 返回 `%APPDATA%/VOSR2Flash`，必要时创建。配置缺失 `APPDATA` 时回退到 home 目录。
 pub fn app_data_dir() -> Result<PathBuf> {
     let base = dirs::config_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join("AppData").join("Roaming")))
@@ -44,7 +44,7 @@ impl Default for UpdateSource {
         // 默认指向本仓库（与 origin 一致）
         UpdateSource::Github {
             owner: "ReSerendipity".into(),
-            repo: "VOSR2-Lite".into(),
+            repo: "VOSR2-Flash".into(),
         }
     }
 }
@@ -199,7 +199,7 @@ mod tests {
         match back.update_source {
             UpdateSource::Github { owner, repo } => {
                 assert_eq!(owner, "ReSerendipity");
-                assert_eq!(repo, "VOSR2-Lite");
+                assert_eq!(repo, "VOSR2-Flash");
             }
             UpdateSource::Custom { .. } => panic!("default should be github"),
         }
@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn write_atomic_creates_file() {
-        let dir = std::env::temp_dir().join(format!("vosr2lite_cfg_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vosr2flash_cfg_test_{}", std::process::id()));
         let path = dir.join("config.json");
         write_atomic(&path, b"{}".as_slice()).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "{}");

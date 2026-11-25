@@ -45,7 +45,7 @@ CATALOG_FILENAME = "downloads_catalog.json"
 RUNTIME_META_NAME = "RUNTIME.json"
 
 # 环境包 Release 的默认位置（catalog 缺失时的兜底，构建环境包时须更新 catalog）
-DEFAULT_RELEASE_BASE = "https://github.com/ReSerendipity/VOSR2-Lite/releases/download"
+DEFAULT_RELEASE_BASE = "https://github.com/ReSerendipity/VOSR2-Flash/releases/download"
 
 ProgressCb = Callable[[str, float, str], None]  # (stage, ratio 0..1, message)
 
@@ -138,7 +138,7 @@ def _download_file(
     """带断点续传的下载：已有 .part 时用 Range 续传；服务端不支持则整文件重下。"""
     part = target + ".part"
     resume = os.path.getsize(part) if os.path.exists(part) else 0
-    headers = {"User-Agent": "VOSR2Lite-Desktop"}
+    headers = {"User-Agent": "VOSR2Flash-Desktop"}
     if resume > 0:
         headers["Range"] = f"bytes={resume}-"
 

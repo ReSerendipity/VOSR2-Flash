@@ -1,9 +1,9 @@
 @echo off
-title VOSR2-Lite Installer
+title VOSR2-Flash Installer
 chcp 65001 >nul
 
 echo ============================================
-echo   VOSR2-Lite - Dependency Installer
+echo   VOSR2-Flash - Dependency Installer
 echo ============================================
 echo.
 

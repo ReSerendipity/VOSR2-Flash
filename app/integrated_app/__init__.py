@@ -1,4 +1,4 @@
-"""VOSR2-Lite 应用包。
+"""VOSR2-Flash 应用包。
 
 结构：
 - app_server.py        FastAPI 入口（uvicorn）

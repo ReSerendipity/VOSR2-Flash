@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2026 ReSerendipity
 # SPDX-License-Identifier: Apache-2.0
-"""VOSR2-Lite 应用服务器入口。
+"""VOSR2-Flash 应用服务器入口。
 
 职责（对齐家族仓 SeedVR2-Lite 的 create_app/lifespan/main 结构，精简版）：
 - FastAPI 应用装配（中间件 LIFO：RequestID -> SecurityHeaders 最外层）
@@ -171,7 +171,7 @@ async def lifespan(app: FastAPI):
     if config.get("server", {}).get("auto_open_browser", True):
         asyncio.get_running_loop().call_later(1.5, lambda: webbrowser.open(f"http://{host}:{port}"))
 
-    logger.info(f"VOSR2-Lite 已启动: http://{host}:{port}")
+    logger.info(f"VOSR2-Flash 已启动: http://{host}:{port}")
     yield
 
     # ── 关闭 ──
@@ -182,7 +182,7 @@ async def lifespan(app: FastAPI):
             await idle_task
     await task_queue.stop()
     await history_db.close()
-    logger.info("VOSR2-Lite 已关闭")
+    logger.info("VOSR2-Flash 已关闭")
 
 
 def create_app(config: dict | None = None) -> FastAPI:
@@ -196,7 +196,7 @@ def create_app(config: dict | None = None) -> FastAPI:
         "off",
     )
     app = FastAPI(
-        title="VOSR2-Lite",
+        title="VOSR2-Flash",
         description="基于 VOSR2 扩散模型的独立图像超分辨率工具箱",
         version=get_app_version(),
         lifespan=lifespan,
@@ -370,7 +370,7 @@ def main(port: int | None = None, host: str | None = None, config_path: str | No
 
     setup_logging(config)
     app = create_app(config)
-    logger.info(f"VOSR2-Lite 启动中... http://{host}:{actual_port}")
+    logger.info(f"VOSR2-Flash 启动中... http://{host}:{actual_port}")
 
     if debug:
         # reload 需要 import string 形式的 app，无法持有 Server 句柄（开发态不提供优雅关闭）

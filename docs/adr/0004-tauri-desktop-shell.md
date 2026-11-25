@@ -7,7 +7,7 @@
 
 ## 背景与问题
 
-VOSR2-Lite v0.1~v0.2 的交付形态是「源码 + `start.bat` + 浏览器访问 `http://127.0.0.1:7871`」。
+VOSR2-Flash v0.1~v0.2 的交付形态是「源码 + `start.bat` + 浏览器访问 `http://127.0.0.1:7871`」。
 对开发者够用，但对「装完就用」的普通用户有三处硬伤：
 
 1. 没有独立窗口/托盘/系统通知，浏览器标签页一关，后台推理服务仍在跑，用户以为已退出；
@@ -35,8 +35,8 @@ Tauri v2 壳（`desktop/src-tauri`，tauri crate 2.11.x），形成可复用的�
 3. 壳只依赖两个后端契约：`GET /api/system/health`（就绪探测）与 `POST /api/system/shutdown`
    （优雅关闭，替代 `taskkill /F`）。为此新增 `scripts/start_portable.py`（`--port/--host`）与
    关闭端点，均由本 ADR 授权引入。
-4. 数据分发采用「安装器 + 7z 分卷」：`VOSR2Lite-Setup-v<ver>.exe`（~4 MB，内嵌壳与 `version.json`）
-   + `VOSR2Lite-Data.7z.001..`（数 GB）。壳更新走 `app-v<ver>.zip` 增量包，不重打数据卷。
+4. 数据分发采用「安装器 + 7z 分卷」：`VOSR2Flash-Setup-v<ver>.exe`（~4 MB，内嵌壳与 `version.json`）
+   + `VOSR2Flash-Data.7z.001..`（数 GB）。壳更新走 `app-v<ver>.zip` 增量包，不重打数据卷。
 5. 版本口径与家族四仓对齐：应用版本来自 `version.json`；**壳版本独立**并三处镜像
    （`Cargo.toml` / `package.json` / `tauri.conf.json`），`minimum_shell_version` 由 `version.json` 声明。
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2026 ReSerendipity
 # SPDX-License-Identifier: Apache-2.0
-"""VOSR2-Lite 模型权重下载脚本。
+"""VOSR2-Flash 模型权重下载脚本。
 
 从 HuggingFace `CSWRY/VOSR`（默认经 hf-mirror.com 镜像，可用 HF_ENDPOINT
 或 --endpoint 覆盖）下载权重；目录布局对齐上游 `preset/ckpts/`，落到项目
@@ -213,7 +213,7 @@ def _fetch(rel: str, endpoint: str, manifest: WeightsManifest, source: str = "au
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="VOSR2-Lite 模型权重下载")
+    parser = argparse.ArgumentParser(description="VOSR2-Flash 模型权重下载")
     parser.add_argument(
         "--checkpoint",
         default="VOSR2",

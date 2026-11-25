@@ -1,13 +1,13 @@
 ﻿#Requires -Version 5.1
 # scripts/portable_bundle_lib.ps1
-# VOSR2-Lite 桌面发布包的公共函数库（被 build_desktop_bundle.ps1 dot-source）。
+# VOSR2-Flash 桌面发布包的公共函数库（被 build_desktop_bundle.ps1 dot-source）。
 #
 # 设计约束：
 #   1. GitHub Release 单文件硬上限 2 GiB = 2147483648 字节；超过必须以「顺序字节切片」分卷。
 #   2. 分卷命名统一为 `<archive>.001` / `<archive>.002` …，按序拼接即可还原原文件，
 #      因此 .7z 与 .zip 两种容器共用同一套合并/校验逻辑。
-#      安装器 scripts/installer/setup.nsi 的 DATA_PREFIX = "VOSR2Lite-Data.7z"，
-#      即数据归档必须命名 VOSR2Lite-Data.7z，分卷才是 .001/.002/… 能被 7za 直接解开的形态。
+#      安装器 scripts/installer/setup.nsi 的 DATA_PREFIX = "VOSR2Flash-Data.7z"，
+#      即数据归档必须命名 VOSR2Flash-Data.7z，分卷才是 .001/.002/… 能被 7za 直接解开的形态。
 #   3. 只依赖 Windows PowerShell 5.1 + 系统自带 tar.exe（bsdtar）；7-Zip 存在时优先用。
 #      禁止使用 PowerShell 7 专属语法（??、三元、-Parallel、[IO.Path]::GetRelativePath）。
 #   4. 本文件含中文，必须存为 **UTF-8 with BOM**：PowerShell 5.1 对无 BOM 的 .ps1 按

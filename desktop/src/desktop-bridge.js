@@ -1,5 +1,5 @@
 /**
- * VOSR2 Lite 桌面壳前端桥接（desktop-bridge.js）
+ * VOSR2 Flash 桌面壳前端桥接（desktop-bridge.js）
  *
  * 注入方式：window.rs 在 WebView 初始化脚本里读取本文件并 eval
  * （见 src-tauri/src/window.rs），因此**不依赖任何 CDN、也不依赖
@@ -22,7 +22,7 @@
   if (window.__VOSR2_BRIDGE__) return; // 幂等：避免 init 脚本 + 内联双份执行
   window.__VOSR2_BRIDGE__ = true;
 
-  var BRAND = "VOSR2 LITE";
+  var BRAND = "VOSR2 FLASH";
 
   function invoke(cmd, args) {
     return I.invoke(cmd, args || {});
@@ -71,8 +71,8 @@
   function onTaskEnd(status) {
     setBusy(false);
     var ok = !status || status === "success" || status === "done";
-    if (ok) notifyShell("VOSR2 Lite 处理完成", "任务已完成，点击查看详情");
-    else notifyShell("VOSR2 Lite 处理结束", "任务" + (status || "结束") + "，请回到窗口查看");
+    if (ok) notifyShell("VOSR2 Flash 处理完成", "任务已完成，点击查看详情");
+    else notifyShell("VOSR2 Flash 处理结束", "任务" + (status || "结束") + "，请回到窗口查看");
   }
 
   /**
@@ -103,7 +103,7 @@
     dlgEl.style.cssText = "position:fixed;inset:0;z-index:99998;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);font-family:'Segoe UI','Microsoft YaHei',system-ui,sans-serif";
     dlgEl.innerHTML =
       '<div style="width:440px;max-width:92vw;background:#fff;color:#222;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden">' +
-      '  <div style="padding:18px 22px;font-weight:600;font-size:17px;background:linear-gradient(135deg,#4f8cff,#26c6da);color:#fff">VOSR2 Lite 更新</div>' +
+      '  <div style="padding:18px 22px;font-weight:600;font-size:17px;background:linear-gradient(135deg,#4f8cff,#26c6da);color:#fff">VOSR2 Flash 更新</div>' +
       '  <div id="vdu-body" style="padding:20px 22px;font-size:14px;line-height:1.7"></div>' +
       '  <div style="padding:0 22px 20px;display:flex;gap:10px;justify-content:flex-end" id="vdu-actions"></div>' +
       '</div>';
@@ -191,8 +191,8 @@
   function wireUpdateEvents() {
     listen("update-available", function (info) {
       // 后台发现更新只做角标提示，不主动打断用户；托盘「检查更新」才弹窗
-      if (window.VOSR2Lite && window.VOSR2Lite.toast) {
-        window.VOSR2Lite.toast("发现新版本 " + (info.version || ""), "info");
+      if (window.VOSR2Flash && window.VOSR2Flash.toast) {
+        window.VOSR2Flash.toast("发现新版本 " + (info.version || ""), "info");
       }
     });
     listen("update-progress", function (p) { renderProgress(p); });
@@ -207,7 +207,7 @@
       if (dlgEl) dlgEl.style.display = "flex";
     });
     listen("update-done", function (r) {
-      notifyShell("VOSR2 Lite 更新完成", (r && r.message) || "应用已更新到最新版本");
+      notifyShell("VOSR2 Flash 更新完成", (r && r.message) || "应用已更新到最新版本");
       ensureDialog();
       var body = document.getElementById("vdu-body");
       var actions = document.getElementById("vdu-actions");
@@ -323,9 +323,9 @@
   }
 
   // 暴露给页面脚本/控制台（可选能力，调用方需判空）
-  window.VOSR2Lite = window.VOSR2Lite || {};
+  window.VOSR2Flash = window.VOSR2Flash || {};
   // 页面若已实现 toast（app.js）则尊重页面实现；否则用本桥接的内置轻量 toast
-  window.VOSR2Lite.toast = window.VOSR2Lite.toast || function (msg, type) {
+  window.VOSR2Flash.toast = window.VOSR2Flash.toast || function (msg, type) {
     if (!document.body) return;
     var t = document.createElement("div");
     var bg = type === "error" ? "#c0392b" : type === "success" ? "#27ae60" : "#333";
@@ -339,10 +339,10 @@
       setTimeout(function () { t.remove(); }, 250);
     }, 3200);
   };
-  window.VOSR2Lite.notify = notifyShell;
-  window.VOSR2Lite.onTaskStart = onTaskStart;
-  window.VOSR2Lite.onTaskEnd = onTaskEnd;
-  window.VOSR2Lite.checkUpdate = function () { return invoke("check_update", { auto: false }); };
-  window.VOSR2Lite.showUpdateDialog = showUpdateDialog;
-  window.__vosr2liteShell = window.VOSR2Lite;
+  window.VOSR2Flash.notify = notifyShell;
+  window.VOSR2Flash.onTaskStart = onTaskStart;
+  window.VOSR2Flash.onTaskEnd = onTaskEnd;
+  window.VOSR2Flash.checkUpdate = function () { return invoke("check_update", { auto: false }); };
+  window.VOSR2Flash.showUpdateDialog = showUpdateDialog;
+  window.__vosr2flashShell = window.VOSR2Flash;
 })();

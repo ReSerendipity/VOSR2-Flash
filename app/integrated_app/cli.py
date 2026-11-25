@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2026 ReSerendipity
 # SPDX-License-Identifier: Apache-2.0
-"""VOSR2-Lite 统一命令行入口。
+"""VOSR2-Flash 统一命令行入口。
 
 用法:
     python -m app.integrated_app.cli --help
@@ -57,7 +57,7 @@ def _add_restore_args(parser: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="vosr2", description="VOSR2-Lite CLI（图像超分辨率本地工具箱）"
+        prog="vosr2", description="VOSR2-Flash CLI（图像超分辨率本地工具箱）"
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

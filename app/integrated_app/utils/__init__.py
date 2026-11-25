@@ -1,1 +1,1 @@
-"""VOSR2-Lite 工具包。"""
+"""VOSR2-Flash 工具包。"""

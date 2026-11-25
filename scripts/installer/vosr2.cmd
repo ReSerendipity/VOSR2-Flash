@@ -1,6 +1,6 @@
 @echo off
 REM ============================================================================
-REM  vosr2.cmd - CLI launcher for the VOSR2 Lite desktop installer
+REM  vosr2.cmd - CLI launcher for the VOSR2 Flash desktop installer
 REM ============================================================================
 REM  Installed to <InstallDir>\vosr2.cmd by setup.nsi. Uses the bundled
 REM  bootstrap interpreter (the same one that carries the downloaded torch /
@@ -13,7 +13,7 @@ REM    <InstallDir>\app\model\                      (weights from download manag
 REM
 REM  Keep this file ASCII-only: .cmd is parsed under the active code page.
 REM  Not registered on PATH by design: CLI targets developers / AI agents,
-REM  who can call it by full path (e.g. "%LOCALAPPDATA%\Programs\VOSR2Lite\vosr2.cmd").
+REM  who can call it by full path (e.g. "%LOCALAPPDATA%\Programs\VOSR2Flash\vosr2.cmd").
 REM ============================================================================
 setlocal EnableExtensions
 

@@ -4,7 +4,7 @@ name: Verify Auto-Relaunch
 # 验证「安装完自动拉起应用」成立。runner 从 Release 直取安装包（内网，不经本机网络）。
 #
 # 触发：workflow_dispatch 输入 tag（如 vX.Y.Z）。
-# 判据：安装器退出后 VOSR2Lite.exe 进程自动出现 + 版本文件正确。
+# 判据：安装器退出后 VOSR2Flash.exe 进程自动出现 + 版本文件正确。
 
 on:
   workflow_dispatch:
@@ -43,9 +43,9 @@ jobs:
           $tag = "${{ steps.target.outputs.tag }}"
           $ver = "${{ steps.target.outputs.version }}"
           New-Item -ItemType Directory -Path 'dist/verify' -Force | Out-Null
-          gh release download $tag --repo "${{ github.repository }}" --pattern "VOSR2Lite-Setup-v$ver.exe" --dir 'dist/verify'
+          gh release download $tag --repo "${{ github.repository }}" --pattern "VOSR2Flash-Setup-v$ver.exe" --dir 'dist/verify'
           if ($LASTEXITCODE -ne 0) { throw "下载安装包失败: $tag" }
-          $exe = "dist/verify/VOSR2Lite-Setup-v$ver.exe"
+          $exe = "dist/verify/VOSR2Flash-Setup-v$ver.exe"
           if (-not (Test-Path -LiteralPath $exe)) { throw "未见安装包: $exe" }
           Get-Item -LiteralPath $exe | Select-Object Name, Length | Format-Table
 
@@ -53,7 +53,7 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ steps.target.outputs.version }}"
-          $exe = "dist/verify/VOSR2Lite-Setup-v$ver.exe"
+          $exe = "dist/verify/VOSR2Flash-Setup-v$ver.exe"
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $shaFile = "$exe.sha256"
           if (Test-Path -LiteralPath $shaFile) {
@@ -66,16 +66,16 @@ jobs:
       - name: No pre-existing app (clean runner sanity)
         shell: pwsh
         run: |
-          $procs = Get-Process -Name 'VOSR2Lite' -ErrorAction SilentlyContinue
-          if ($procs) { Write-Warning "runner 上意外已有 VOSR2Lite 进程，验收前先关闭"; $procs | Stop-Process -Force }
-          Write-Host "clean runner: no VOSR2Lite process before install"
+          $procs = Get-Process -Name 'VOSR2Flash' -ErrorAction SilentlyContinue
+          if ($procs) { Write-Warning "runner 上意外已有 VOSR2Flash 进程，验收前先关闭"; $procs | Stop-Process -Force }
+          Write-Host "clean runner: no VOSR2Flash process before install"
 
       - name: Install with /S /RELAUNCH
         id: install
         shell: pwsh
         run: |
           $ver = "${{ steps.target.outputs.version }}"
-          $exe = (Resolve-Path "dist/verify/VOSR2Lite-Setup-v$ver.exe").Path
+          $exe = (Resolve-Path "dist/verify/VOSR2Flash-Setup-v$ver.exe").Path
           Write-Host "launching installer with /S /RELAUNCH: $exe"
           # NSIS 安装完会 Exec 拉起应用；安装器自身随后退出。
           # -PassThru + Wait-Process 让本步骤等到安装器退出（不含被拉起的应用）。
@@ -90,7 +90,7 @@ jobs:
           # 注意：$pid 是 PowerShell 只读自动变量，必须用别的名字
           $appPid = $null
           for ($i = 0; $i -lt 60; $i++) {
-            $p = Get-Process -Name 'VOSR2Lite' -ErrorAction SilentlyContinue | Select-Object -First 1
+            $p = Get-Process -Name 'VOSR2Flash' -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($p) { $ok = $true; $appPid = $p.Id; break }
             Start-Sleep -Seconds 5
           }
@@ -101,7 +101,7 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ steps.target.outputs.version }}"
-          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\VOSR2Lite'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\VOSR2Flash'
           $vj = Join-Path $installDir 'app\version.json'
           if (-not (Test-Path -LiteralPath $vj)) { throw "未见安装后版本文件: $vj" }
           $actual = (Get-Content -LiteralPath $vj -Raw | ConvertFrom-Json).version

@@ -1,4 +1,4 @@
-# 架构 — VOSR2-Lite
+# 架构 — VOSR2-Flash
 
 > 治理定位：`delivery=release`、`lifecycle=active`（`governance/desired-state.json`）。
 > 本文按 2026-11-03 的实际目录结构生成，2026-11-10 复核文件数；数据流与边界须由维护者在实现变更时同步复核。

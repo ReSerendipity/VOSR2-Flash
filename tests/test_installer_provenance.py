@@ -82,9 +82,9 @@ def test_parse_checksums_rejects_malformed(bad: str) -> None:
 
 
 def test_build_provenance_records_source_and_inputs(tmp_path: Path, repo: Path) -> None:
-    subject = tmp_path / "VOSR2Lite-Setup-v0.2.1.exe"
+    subject = tmp_path / "VOSR2Flash-Setup-v0.2.1.exe"
     subject.write_bytes(b"setup-bytes")
-    data = tmp_path / "VOSR2Lite-Data.7z.001"
+    data = tmp_path / "VOSR2Flash-Data.7z.001"
     data.write_bytes(b"data-bytes")
 
     record = prov.build_provenance(

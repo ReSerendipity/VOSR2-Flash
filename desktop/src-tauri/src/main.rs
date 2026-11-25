@@ -111,7 +111,7 @@ async fn start_python_and_load(app: &AppHandle, state: &Arc<PythonState>) {
                     crate::notification::handle_show_notification(
                         app,
                         crate::notification::ShowNotification {
-                            title: "VOSR2 Lite 安全告警".to_string(),
+                            title: "VOSR2 Flash 安全告警".to_string(),
                             body: format!(
                                 "核心模块完整性自检失败 {} 项，文件可能已被篡改。",
                                 st.failed
@@ -386,12 +386,12 @@ impl WindowSaveDebounce {
     }
 }
 
-/// 简易双写日志：stdout + logs\vosr2lite-shell.log（Rust 侧诊断可见，解决之前日志被吞的问题）
-/// 壳日志大小上限与备份份数（B-9：vosr2lite-shell.log 无限增长修复）
+/// 简易双写日志：stdout + logs\vosr2flash-shell.log（Rust 侧诊断可见，解决之前日志被吞的问题）
+/// 壳日志大小上限与备份份数（B-9：vosr2flash-shell.log 无限增长修复）
 const SHELL_LOG_MAX_BYTES: u64 = 5 * 1024 * 1024;
 const SHELL_LOG_BACKUPS: u32 = 3;
 
-/// 滚动 shell 日志：vosr2lite-shell.log -> .1 -> .2 -> .3，删除最旧
+/// 滚动 shell 日志：vosr2flash-shell.log -> .1 -> .2 -> .3，删除最旧
 fn rotate_shell_log(path: &std::path::Path) {
     // 删除最旧备份
     let oldest = path.with_extension(format!("log.{}", SHELL_LOG_BACKUPS));
@@ -475,9 +475,9 @@ pub fn close_logger() {
     }
 }
 
-/// 初始化日志：日志文件落在 logs\vosr2lite-shell.log，RUST_LOG 可覆盖级别（debug/trace/warn/error）
+/// 初始化日志：日志文件落在 logs\vosr2flash-shell.log，RUST_LOG 可覆盖级别（debug/trace/warn/error）
 fn init_logging() {
-    let file = resolve_app_dir().join("logs").join("vosr2lite-shell.log");
+    let file = resolve_app_dir().join("logs").join("vosr2flash-shell.log");
     if let Some(parent) = file.parent() {
         let _ = std::fs::create_dir_all(parent);
     }

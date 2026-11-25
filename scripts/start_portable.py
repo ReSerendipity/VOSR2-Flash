@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2026 ReSerendipity
 # SPDX-License-Identifier: Apache-2.0
-"""VOSR2-Lite 便携版启动脚本（供 Tauri v2 桌面壳调用）。
+"""VOSR2-Flash 便携版启动脚本（供 Tauri v2 桌面壳调用）。
 
 与 ``python -m app.integrated_app.app_server`` 的区别：
 - 支持 ``--port`` / ``--host``（壳先挑空闲端口再传入，避免与其它实例抢 7871）；
@@ -47,7 +47,7 @@ from app.integrated_app.app_server import (  # noqa: E402
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="VOSR2-Lite 便携版启动器")
+    parser = argparse.ArgumentParser(description="VOSR2-Flash 便携版启动器")
     parser.add_argument(
         "--port", type=int, default=None, help="监听端口（默认读 config.yaml，7871）"
     )
@@ -76,7 +76,7 @@ def main() -> None:
     app = create_app(config)
 
     log_level = str(config.get("logging", {}).get("level", "INFO")).lower()
-    print(f"VOSR2-Lite 启动中... http://{host}:{port}", flush=True)
+    print(f"VOSR2-Flash 启动中... http://{host}:{port}", flush=True)
     print(f"工作目录: {PROJECT_ROOT}", flush=True)
 
     serve(app, host, port, log_level)

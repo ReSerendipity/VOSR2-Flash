@@ -1,12 +1,12 @@
 @echo off
-title VOSR2-Lite
+title VOSR2-Flash
 chcp 65001 >nul
 
 :: Fix OMP duplicate library issue on Windows
 set "KMP_DUPLICATE_LIB_OK=TRUE"
 
 echo ============================================
-echo   VOSR2-Lite - AI Image Super-Resolution
+echo   VOSR2-Flash - AI Image Super-Resolution
 echo ============================================
 echo.
 

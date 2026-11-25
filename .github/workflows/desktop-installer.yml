@@ -3,7 +3,7 @@ name: Desktop Installer (Windows)
 # 单文件安装包产线：Tauri 壳 + 瘦包数据卷 → NSIS 单文件安装器 → 挂到对应 tag 的 Release。
 #
 # 为什么单独一条 workflow：ci.yml 只跑 Python 质量门禁，desktop-shell.yml 只跑
-# cargo clippy/test；主分发物 VOSR2Lite-Setup-v<版本>.exe 一直是「本地手工 makensis、
+# cargo clippy/test；主分发物 VOSR2Flash-Setup-v<版本>.exe 一直是「本地手工 makensis、
 # 产物不入库」，所以 GitHub Release 里只有源码 zip，用户拿不到可安装文件。
 #
 # 触发：
@@ -12,7 +12,7 @@ name: Desktop Installer (Windows)
 #   - push tag v*：新版本发布时自动出包；若 Release 尚未创建，只产出 workflow artifact。
 #
 # 产物：
-#   VOSR2Lite-Setup-v<ver>.exe + .exe.sha256 + .exe.provenance.json
+#   VOSR2Flash-Setup-v<ver>.exe + .exe.sha256 + .exe.provenance.json
 #   不捆绑 torch 运行时与模型权重（瘦包 + 应用内下载管理，见 ADR-0005）。
 
 on:
@@ -45,8 +45,8 @@ jobs:
     timeout-minutes: 90
 
     env:
-      PRODUCT: VOSR2Lite
-      CARGO_BIN: vosr2lite-desktop
+      PRODUCT: VOSR2Flash
+      CARGO_BIN: vosr2flash-desktop
       PYTHONUTF8: '1'
 
     steps:
@@ -137,8 +137,8 @@ jobs:
           # 瘦包数据卷是唯一产物（app-v*.zip 增量包产线已删除，见 desktop/README 更新契约）。
           & ./scripts/build_desktop_bundle.ps1 -OutDir $out
           if ($LASTEXITCODE -ne 0) { throw "数据卷构建失败：$LASTEXITCODE" }
-          if (-not (Test-Path -LiteralPath "$out/VOSR2Lite-Data.7z.001")) {
-            throw "数据卷缺失：$out/VOSR2Lite-Data.7z.001"
+          if (-not (Test-Path -LiteralPath "$out/VOSR2Flash-Data.7z.001")) {
+            throw "数据卷缺失：$out/VOSR2Flash-Data.7z.001"
           }
 
       - name: Compile single-file installer
@@ -146,7 +146,7 @@ jobs:
         working-directory: scripts/installer
         run: |
           $ver = "${{ steps.target.outputs.version }}"
-          $data = (Resolve-Path -LiteralPath '..\..\dist\desktop-release\VOSR2Lite-Data.7z.001').Path
+          $data = (Resolve-Path -LiteralPath '..\..\dist\desktop-release\VOSR2Flash-Data.7z.001').Path
           $sevenZa = (Resolve-Path -LiteralPath '..\..\dist\tools\7za.exe').Path
           $nsis = @(
             (Join-Path $env:ProgramFiles 'NSIS\makensis.exe'),
@@ -156,8 +156,8 @@ jobs:
           $env:SOURCE_DATE_EPOCH = (git -C (Resolve-Path '..\..').Path log -1 --format=%ct)
           & $nsis "/DAPP_VERSION=$ver" "/DSRC_DATA=$data" "/DSRC_7ZA=$sevenZa" 'setup.nsi'
           if ($LASTEXITCODE -ne 0) { throw "makensis 失败：$LASTEXITCODE" }
-          if (-not (Test-Path -LiteralPath "VOSR2Lite-Setup-v$ver.exe")) { throw '未见安装器产物' }
-          Get-Item -LiteralPath "VOSR2Lite-Setup-v$ver.exe" | Select-Object Name, Length | Format-Table
+          if (-not (Test-Path -LiteralPath "VOSR2Flash-Setup-v$ver.exe")) { throw '未见安装器产物' }
+          Get-Item -LiteralPath "VOSR2Flash-Setup-v$ver.exe" | Select-Object Name, Length | Format-Table
 
       - name: Checksums and provenance
         shell: pwsh
@@ -165,8 +165,8 @@ jobs:
           $ver = "${{ steps.target.outputs.version }}"
           $out = 'dist/installer-out'
           New-Item -ItemType Directory -Path $out -Force | Out-Null
-          Copy-Item -LiteralPath "scripts/installer/VOSR2Lite-Setup-v$ver.exe" -Destination $out -Force
-          $exe = Join-Path $out "VOSR2Lite-Setup-v$ver.exe"
+          Copy-Item -LiteralPath "scripts/installer/VOSR2Flash-Setup-v$ver.exe" -Destination $out -Force
+          $exe = Join-Path $out "VOSR2Flash-Setup-v$ver.exe"
 
           $nsis = @(
             (Join-Path $env:ProgramFiles 'NSIS\makensis.exe'),
@@ -192,8 +192,8 @@ jobs:
           python -X utf8 scripts/installer/provenance.py write `
             --subject $exe --version $ver --repo . --out-dir $out `
             --tool-version $nsisVersion `
-            --input 'dist/desktop-release/VOSR2Lite-Data.7z.001' `
-            --input 'scripts/installer/VOSR2Lite.exe' `
+            --input 'dist/desktop-release/VOSR2Flash-Data.7z.001' `
+            --input 'scripts/installer/VOSR2Flash.exe' `
             --input 'dist/tools/7za.exe'
           if ($LASTEXITCODE -ne 0) { throw "provenance 生成失败：$LASTEXITCODE" }
 
@@ -217,9 +217,9 @@ jobs:
           $ver = "${{ steps.target.outputs.version }}"
           $out = 'dist/installer-out'
           $assets = @(
-            "VOSR2Lite-Setup-v$ver.exe",
-            "VOSR2Lite-Setup-v$ver.exe.sha256",
-            "VOSR2Lite-Setup-v$ver.exe.provenance.json"
+            "VOSR2Flash-Setup-v$ver.exe",
+            "VOSR2Flash-Setup-v$ver.exe.sha256",
+            "VOSR2Flash-Setup-v$ver.exe.provenance.json"
           )
 
           $existing = gh release view $tag --json assets --jq '.assets[].name' 2>$null
@@ -240,7 +240,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: VOSR2Lite-Setup-installer
+          name: VOSR2Flash-Setup-installer
           path: |
             dist/installer-out/*
           if-no-files-found: warn

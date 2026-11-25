@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright (c) 2026 ReSerendipity
 # SPDX-License-Identifier: Apache-2.0
-"""VOSR2-Lite 配置加载模块。
+"""VOSR2-Flash 配置加载模块。
 
 对齐家族仓（SeedVR2-Lite）的口径：
 - ``load_config()`` 返回 dict（路由层通过 dependencies.get_config 使用）；

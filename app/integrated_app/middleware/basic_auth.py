@@ -192,7 +192,7 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
         logger.warning("未授权访问: %s %s from %s", request.method, request.url.path, client_ip)
         response = respond_error(
             code="UNAUTHORIZED",
-            message="VOSR2-Lite requires authentication.",
+            message="VOSR2-Flash requires authentication.",
             status=401,
         )
         response.headers["WWW-Authenticate"] = f'Basic realm="{self._realm}"'

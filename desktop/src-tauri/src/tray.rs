@@ -8,9 +8,9 @@
 //! ├─ 打开日志目录
 //! ├─ 检查更新        ← 有更新时文字变为「检查更新（有更新可用）」
 //! ├─ ─────────
-//! └─ 退出 VOSR2 Lite
+//! └─ 退出 VOSR2 Flash
 //! ```
-//! 悬停提示：`VOSR2Lite - 运行中` / `VOSR2 Lite - 正在处理`。
+//! 悬停提示：`VOSR2Flash - 运行中` / `VOSR2 Flash - 正在处理`。
 //!
 //! 本模块统一使用默认运行时 `Wry`（二进制 crate 不需要泛型 runtime），
 //! `AppHandle` 即 `AppHandle<Wry>`，与其它模块签名一致。
@@ -28,8 +28,8 @@ const ID_LOGS: &str = "tray_logs";
 const ID_UPDATE: &str = "tray_update";
 const ID_QUIT: &str = "tray_quit";
 
-const TOOLTIP_IDLE: &str = "VOSR2 Lite - 运行中";
-const TOOLTIP_BUSY: &str = "VOSR2 Lite - 正在处理";
+const TOOLTIP_IDLE: &str = "VOSR2 Flash - 运行中";
+const TOOLTIP_BUSY: &str = "VOSR2 Flash - 正在处理";
 const MENU_UPDATE_IDLE: &str = "检查更新";
 const MENU_UPDATE_AVAILABLE: &str = "检查更新（有更新可用）";
 
@@ -50,11 +50,11 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let logs = MenuItem::with_id(app, ID_LOGS, "打开日志目录", true, None::<&str>)?;
     let update = MenuItem::with_id(app, ID_UPDATE, MENU_UPDATE_IDLE, true, None::<&str>)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, ID_QUIT, "退出 VOSR2 Lite", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, ID_QUIT, "退出 VOSR2 Flash", true, None::<&str>)?;
 
     let menu = Menu::with_items(app, &[&show, &hide, &sep1, &logs, &update, &sep2, &quit])?;
 
-    let mut builder = TrayIconBuilder::with_id("vosr2lite-tray")
+    let mut builder = TrayIconBuilder::with_id("vosr2flash-tray")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .tooltip(TOOLTIP_IDLE)

@@ -1,8 +1,8 @@
-# VOSR2-Lite 文档索引
+# VOSR2-Flash 文档索引
 
 > 治理规范：[ReSerendipity/.github/governance](https://github.com/ReSerendipity/.github/tree/main/governance)
 
-本目录是 VOSR2-Lite 的入库文档区（`docs/` 纯入库语义，见治理规范 §13.1）。
+本目录是 VOSR2-Flash 的入库文档区（`docs/` 纯入库语义，见治理规范 §13.1）。
 对外入口见根 [README.md](../README.md)；全仓文档总索引见 [INDEX.md](INDEX.md)。
 （本仓无 `local/README.internal.md`，见 `AGENTS.md` §0。）
 
