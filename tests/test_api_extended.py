@@ -376,6 +376,92 @@ def test_cancel_while_running_stops_inference(tmp_path, monkeypatch):
     assert list(out_dir.iterdir()) == []  # 不产出输出文件
 
 
+def test_restore_timeout_waits_for_thread_before_next_task(tmp_path, monkeypatch):
+    import asyncio
+    import threading
+
+    from app.integrated_app.exceptions import InferenceCancelled
+    from app.integrated_app.history_db import HistoryDB, HistoryRecord
+    from app.integrated_app.routes.restore import upload as upload_mod
+    from app.integrated_app.task_queue import TaskQueue
+
+    out_dir = tmp_path / "outputs"
+    out_dir.mkdir()
+    monkeypatch.setattr(upload_mod, "get_outputs_dir", lambda: str(out_dir))
+
+    task_id = uuid.uuid4().hex[:16]
+    cancel_event = threading.Event()
+    release = threading.Event()
+    started = threading.Event()
+
+    class _FakeEngine:
+        def restore(self, image, params, progress_cb=None):
+            started.set()
+            release.wait(timeout=3)
+            if cancel_event.is_set():
+                raise InferenceCancelled(task_id)
+            return image
+
+    class _FakeModelManager:
+        def get_engine(self, name=None):
+            return _FakeEngine()
+
+    img = tmp_path / "in.png"
+    Image.new("RGB", (16, 16)).save(img)
+
+    async def run():
+        db = HistoryDB(db_path=str(tmp_path / "t.db"))
+        await db.initialize()
+        rid = await db.add_record(HistoryRecord(input_file=str(img), checkpoint="VOSR2"))
+        await db.create_task(task_id, rid)
+        await db.update_task(task_id, status="processing", progress=0.3)
+        queue = TaskQueue(task_timeout_seconds=1)
+        await queue.start()
+        timed_out = asyncio.Event()
+        second_started = False
+
+        async def second():
+            nonlocal second_started
+            second_started = True
+
+        async def on_timeout():
+            await upload_mod._mark_restore_timeout(task_id, db, rid)
+            timed_out.set()
+
+        try:
+            await queue.submit(
+                task_id,
+                lambda: upload_mod._run_restore_task(
+                    task_id, str(img), {}, db, _FakeModelManager(), "", cancel_event
+                ),
+                on_cancel=cancel_event.set,
+                on_timeout=on_timeout,
+            )
+            assert await asyncio.to_thread(started.wait, 2)
+            await asyncio.sleep(1.15)
+            assert not timed_out.is_set()
+            await queue.submit("second", second)
+            await asyncio.sleep(0.05)
+            assert not second_started
+            release.set()
+            await asyncio.wait_for(timed_out.wait(), timeout=2)
+            await asyncio.sleep(0.05)
+            assert second_started
+            task = await db.get_task(task_id)
+            record = await db.get_record(rid)
+        finally:
+            release.set()
+            await queue.stop()
+            await db.close()
+        return task, record
+
+    task, record = asyncio.run(run())
+    assert task["status"] == "failed"
+    assert task["error"] == "任务执行超时"
+    assert record["status"] == "failed"
+    assert list(out_dir.iterdir()) == []
+
+
 # ── 结果查询：四种状态的返回形状 ──────────────────────────────────────────
 @pytest.mark.parametrize("status", ["pending", "processing"])
 def test_result_in_progress(client, db_path, status):
@@ -549,3 +635,31 @@ def test_locale_switch_ok(client, locale):
     resp = client.post("/api/system/locale", json={"locale": locale})
     assert resp.status_code == 200
     assert resp.json()["data"]["locale"] == locale
+
+
+def test_download_uninstall_rejects_unknown_checkpoint(client, monkeypatch):
+    from app.integrated_app.routes import downloads
+
+    monkeypatch.setattr(downloads, "_deny_remote", lambda request: None)
+
+    def reject(_checkpoint, _config):
+        raise KeyError("unknown")
+
+    monkeypatch.setattr(downloads, "uninstall_model", reject)
+    resp = client.post("/api/downloads/uninstall", json={"kind": "model", "target": "unknown"})
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "BAD_REQUEST"
+
+
+def test_download_uninstall_reports_delete_failure(client, monkeypatch):
+    from app.integrated_app.routes import downloads
+
+    monkeypatch.setattr(downloads, "_deny_remote", lambda request: None)
+
+    def fail(_checkpoint, _config):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(downloads, "uninstall_model", fail)
+    resp = client.post("/api/downloads/uninstall", json={"kind": "model", "target": "VOSR2"})
+    assert resp.status_code == 500
+    assert resp.json()["error"]["code"] == "UNINSTALL_FAILED"

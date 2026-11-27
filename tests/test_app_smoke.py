@@ -93,3 +93,43 @@ def test_api_404_envelope(client):
 def test_page_404_redirects(client):
     resp = client.get("/nonexistent-page", follow_redirects=False)
     assert resp.status_code == 302
+
+
+def test_loguru_and_stdlib_share_correlated_sink(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    project_root = Path(__file__).resolve().parent.parent
+    log_path = tmp_path / "app.log"
+    code = """
+import sys
+from app.integrated_app.app_server import setup_logging
+from app.integrated_app.middleware.request_id import current_request_id, current_task_id
+from loguru import logger
+setup_logging({"logging": {"file": sys.argv[1], "level": "INFO"}})
+request_token = current_request_id.set("req123")
+task_token = current_task_id.set("task123")
+try:
+    logger.info("engine failure")
+finally:
+    current_task_id.reset(task_token)
+    current_request_id.reset(request_token)
+"""
+    env = dict(os.environ, PYTHONPATH=str(project_root))
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", code, str(log_path)],
+        cwd=project_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
+    persisted = log_path.read_text(encoding="utf-8")
+    for output in (persisted, result.stdout):
+        assert "req=req123" in output
+        assert "task=task123" in output
+        assert "engine failure" in output

@@ -4,7 +4,7 @@
 //! - 资产：`VOSR2Flash-Setup-v{version}.exe`（不是 app-v*.zip）
 //! - 安装：下载 + SHA256 校验后静默运行 NSIS `/S`；安装器自带 KillRunning
 //!   宏会杀掉运行中的壳与 Python 子进程，再覆盖安装（runtime/model/data 保留）
-//! - 因此壳无法在安装后发事件——用户需手动重开应用；旧式的自动重启/回滚不适用
+//! - 因此壳无法在安装后发事件；安装结果由 `/RELAUNCH` 验收门验证，未证明的回滚不作承诺
 //!
 //! 事件契约（前端桥接层 `desktop-bridge.js` 消费）：
 //! - `update-available` [`UpdateInfo`] —— 发现新版本

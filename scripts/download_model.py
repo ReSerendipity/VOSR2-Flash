@@ -43,6 +43,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from typing import cast
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -133,8 +134,10 @@ def _human(size: float) -> str:
     return f"{size:.1f} TB"
 
 
-def _download(url: str, target: str) -> None:
+def _download(url: str, target: str, should_cancel: Callable[[], bool] | None = None) -> None:
     """流式下载，.part 断点续传（服务端不支持 Range 时整文件重下）。"""
+    if should_cancel and should_cancel():
+        raise InterruptedError("已取消")
     os.makedirs(os.path.dirname(target), exist_ok=True)
     part = target + ".part"
     start = os.path.getsize(part) if os.path.exists(part) else 0
@@ -146,21 +149,32 @@ def _download(url: str, target: str) -> None:
         total = int(resp.headers.get("Content-Length", 0)) + (start if resumable else 0)
         downloaded = start if resumable else 0
         last_log = time.time()
-        with open(part, mode) as f:
-            while True:
-                chunk = resp.read(1 << 20)
-                if not chunk:
-                    break
-                f.write(chunk)
-                downloaded += len(chunk)
-                if time.time() - last_log > 2:
-                    pct = f" {downloaded / total * 100:.0f}%" if total else ""
-                    print(
-                        f"\r  {os.path.basename(target)}: {_human(downloaded)}{pct}",
-                        end="",
-                        flush=True,
-                    )
-                    last_log = time.time()
+        try:
+            with open(part, mode) as f:
+                while True:
+                    if should_cancel and should_cancel():
+                        raise InterruptedError("已取消")
+                    chunk = resp.read(1 << 20)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    downloaded += len(chunk)
+                    if time.time() - last_log > 2:
+                        pct = f" {downloaded / total * 100:.0f}%" if total else ""
+                        print(
+                            f"\r  {os.path.basename(target)}: {_human(downloaded)}{pct}",
+                            end="",
+                            flush=True,
+                        )
+                        last_log = time.time()
+            if should_cancel and should_cancel():
+                raise InterruptedError("已取消")
+        except InterruptedError:
+            try:
+                os.remove(part)
+            except OSError:
+                pass
+            raise
     if total:
         print(f"\r  {os.path.basename(target)}: {_human(total)} (100%)")
     os.replace(part, target)
@@ -183,7 +197,13 @@ def _verify_or_pin(manifest: WeightsManifest, rel: str, target: str) -> None:
     print(f"[pin ] {rel} 首次登记 sha256={entry['sha256'][:12]}… -> {MANIFEST_FILENAME}")
 
 
-def _fetch(rel: str, endpoint: str, manifest: WeightsManifest, source: str = "auto") -> None:
+def _fetch(
+    rel: str,
+    endpoint: str,
+    manifest: WeightsManifest,
+    source: str = "auto",
+    should_cancel: Callable[[], bool] | None = None,
+) -> None:
     target = os.path.join(MODEL_ROOT, rel)
     if os.path.isfile(target):
         print(f"[skip] {rel} 已存在")
@@ -203,9 +223,11 @@ def _fetch(rel: str, endpoint: str, manifest: WeightsManifest, source: str = "au
         try:
             print(f"[get ] {rel}")
             print(f"       <- {base.split('/resolve')[0]}")
-            _download(url, target)
+            _download(url, target, should_cancel=should_cancel)
             _verify_or_pin(manifest, rel, target)
             return
+        except InterruptedError:
+            raise
         except (urllib.error.URLError, OSError) as exc:
             last_err = exc
             print(f"[retry] 失败: {exc}")

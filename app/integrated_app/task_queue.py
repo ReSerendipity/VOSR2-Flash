@@ -17,9 +17,11 @@ from collections.abc import Awaitable, Callable
 from loguru import logger
 
 from app.integrated_app.exceptions import TaskQueueFullError
+from app.integrated_app.middleware.request_id import current_task_id
 
 TaskFactory = Callable[[], Awaitable[None]]
 CancelCallback = Callable[[], None]
+TimeoutCallback = Callable[[], Awaitable[None]]
 
 MAX_WORKER_RESTARTS = 3
 
@@ -56,12 +58,16 @@ class TaskQueue:
 
     # ── 提交 ────────────────────────────────────────────────────────────────
     async def submit(
-        self, task_id: str, coro_factory: TaskFactory, on_cancel: CancelCallback | None = None
+        self,
+        task_id: str,
+        coro_factory: TaskFactory,
+        on_cancel: CancelCallback | None = None,
+        on_timeout: TimeoutCallback | None = None,
     ) -> None:
         """提交任务；coro_factory 在 worker 实际执行时才调用（避免悬挂协程）。"""
         if self._queue.full():
             raise TaskQueueFullError("任务队列已满，请稍后再试")
-        self._queue.put_nowait((task_id, coro_factory, on_cancel))
+        self._queue.put_nowait((task_id, coro_factory, on_cancel, on_timeout))
         logger.info(f"任务已入队: {task_id} (队列长度 {self._queue.qsize()})")
 
     def request_cancel(self, task_id: str) -> None:
@@ -110,7 +116,7 @@ class TaskQueue:
             item = await self._queue.get()
             if item is None:  # 哨兵：停止
                 return
-            task_id, coro_factory, on_cancel = item
+            task_id, coro_factory, on_cancel, on_timeout = item
             if task_id in self._cancelled_ids:
                 self._cancelled_ids.discard(task_id)
                 self._cancel_callbacks.pop(task_id, None)
@@ -119,16 +125,23 @@ class TaskQueue:
             self._current_task_id = task_id
             if on_cancel:
                 self._cancel_callbacks[task_id] = on_cancel
+            task_token = current_task_id.set(task_id)
             try:
                 await asyncio.wait_for(coro_factory(), timeout=self._task_timeout)
             except asyncio.TimeoutError:
                 logger.error(f"任务执行超时（{self._task_timeout}s）: {task_id}")
+                if on_timeout:
+                    try:
+                        await on_timeout()
+                    except Exception:
+                        logger.exception(f"任务超时终态写入失败: {task_id}")
             except asyncio.CancelledError:
                 logger.info(f"任务被取消: {task_id}")
                 raise
             except Exception:
                 logger.exception(f"任务执行失败: {task_id}")
             finally:
+                current_task_id.reset(task_token)
                 self._current_task_id = None
                 self._cancel_callbacks.pop(task_id, None)
                 self._cancelled_ids.discard(task_id)

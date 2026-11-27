@@ -28,7 +28,7 @@ os.chdir(PROJECT_ROOT)
 
 LOG_FORMAT = (
     "[%(asctime)s] [%(levelname)s] [%(name)s:%(filename)s:%(lineno)d] "
-    "[req=%(request_id)s] %(message)s"
+    "[req=%(request_id)s] [task=%(task_id)s] %(message)s"
 )
 
 
@@ -68,12 +68,19 @@ def setup_logging(config: dict | None = None) -> None:
         handler.addFilter(_RequestIDLogFilterProxy())
     logging.basicConfig(level=level, handlers=handlers, force=True)
 
+    from loguru import logger as loguru_logger
+
+    loguru_logger.remove()
+    for handler in handlers:
+        loguru_logger.add(handler, level="DEBUG", format="{message}")
+
 
 class _RequestIDLogFilterProxy(logging.Filter):
     def filter(self, record) -> bool:
-        from app.integrated_app.middleware.request_id import current_request_id
+        from app.integrated_app.middleware.request_id import current_request_id, current_task_id
 
         record.request_id = current_request_id.get("-")
+        record.task_id = current_task_id.get("-")
         return True
 
 

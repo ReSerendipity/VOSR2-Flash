@@ -239,3 +239,130 @@ def test_install_runtime_delegates_when_catalog_says_online(monkeypatch, fake_po
 
     assert meta["install_mode"] == "online"
     assert _read_meta(meta_dir) is not None
+
+
+@pytest.fixture()
+def model_root(tmp_path, monkeypatch):
+    root = tmp_path / "model"
+    root.mkdir()
+    monkeypatch.setattr(download_service, "PROJECT_ROOT", str(tmp_path))
+
+    class _ModelScript:
+        CHECKPOINTS = {"VOSR2": {}}
+
+    monkeypatch.setattr(download_service, "_load_model_script", lambda: _ModelScript())
+    return root
+
+
+@pytest.mark.parametrize("checkpoint", ["", ".", "..", "../outside", r"..\outside"])
+def test_uninstall_model_rejects_unsafe_names(model_root, checkpoint):
+    with pytest.raises(ValueError, match="无效 checkpoint"):
+        download_service.uninstall_model(checkpoint, {"model": {"pretrained_dir": str(model_root)}})
+
+
+def test_uninstall_model_rejects_absolute_path(model_root, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    with pytest.raises(ValueError, match="无效 checkpoint"):
+        download_service.uninstall_model(
+            str(outside), {"model": {"pretrained_dir": str(model_root)}}
+        )
+    assert outside.is_dir()
+
+
+def test_uninstall_model_rejects_unknown_checkpoint(model_root):
+    with pytest.raises(KeyError, match="未知 checkpoint"):
+        download_service.uninstall_model("unknown", {"model": {"pretrained_dir": str(model_root)}})
+
+
+def test_uninstall_model_removes_only_known_checkpoint(model_root, tmp_path):
+    target = model_root / "VOSR2"
+    target.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+
+    download_service.uninstall_model("VOSR2", {"model": {"pretrained_dir": str(model_root)}})
+
+    assert not target.exists()
+    assert outside.is_dir()
+
+
+def test_uninstall_model_surfaces_delete_failure(model_root, monkeypatch):
+    target = model_root / "VOSR2"
+    target.mkdir()
+
+    def fail(_path):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(download_service.shutil, "rmtree", fail)
+    with pytest.raises(PermissionError, match="locked"):
+        download_service.uninstall_model("VOSR2", {"model": {"pretrained_dir": str(model_root)}})
+    assert target.is_dir()
+
+
+def test_model_download_cancel_interrupts_current_file(tmp_path, monkeypatch):
+    module = download_service._load_model_script()
+    cancelled = {"value": False}
+
+    class _Response:
+        status = 200
+        headers = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, _size):
+            if cancelled["value"]:
+                return b""
+            cancelled["value"] = True
+            return b"x" * 1024
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", lambda *_args, **_kwargs: _Response())
+    target = tmp_path / "weights.bin"
+
+    with pytest.raises(InterruptedError, match="已取消"):
+        module._download("https://example.invalid/weights", str(target), lambda: cancelled["value"])
+
+    assert not target.exists()
+    assert not (tmp_path / "weights.bin.part").exists()
+
+
+def test_model_download_hash_failure_becomes_task_error(tmp_path, monkeypatch):
+    module = download_service._load_model_script()
+    monkeypatch.setattr(download_service, "_load_model_script", lambda: module)
+    monkeypatch.setattr(module, "MODEL_ROOT", str(tmp_path))
+
+    def fail(*_args, **_kwargs):
+        raise SystemExit("sha256 mismatch")
+
+    monkeypatch.setattr(module, "_fetch", fail)
+    task = download_service.DownloadTask("model:VOSR2", "model", "VOSR2")
+    task.run()
+
+    assert task.finished is True
+    assert task.stage == "error"
+    assert "sha256 mismatch" in task.error
+
+
+def test_model_download_cancel_reaches_fetch_and_task(tmp_path, monkeypatch):
+    module = download_service._load_model_script()
+    monkeypatch.setattr(download_service, "_load_model_script", lambda: module)
+    monkeypatch.setattr(module, "MODEL_ROOT", str(tmp_path))
+    seen = {}
+
+    def cancel(*_args, **kwargs):
+        seen["callback"] = kwargs.get("should_cancel")
+        raise InterruptedError("已取消")
+
+    monkeypatch.setattr(module, "_fetch", cancel)
+    task = download_service.DownloadTask("model:VOSR2", "model", "VOSR2")
+    task.run()
+
+    task.request_cancel()
+    assert seen["callback"]() is True
+    assert task.finished is True
+    assert task.stage == "cancelled"
+    assert task.error == "已取消"

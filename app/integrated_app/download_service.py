@@ -404,7 +404,10 @@ def install_model(
         if should_cancel and should_cancel():
             raise InterruptedError("已取消")
         report("download", index / total, f"下载 {os.path.basename(rel)}")
-        module._fetch(rel, ep, manifest, source)
+        try:
+            module._fetch(rel, ep, manifest, source, should_cancel=should_cancel)
+        except SystemExit as exc:
+            raise RuntimeError(str(exc)) from exc
     report("done", 1.0, f"{checkpoint} 下载完成")
     return {"checkpoint": checkpoint, "files": files}
 
@@ -417,16 +420,33 @@ def uninstall_runtime() -> None:
 
 def uninstall_model(checkpoint: str, config: dict) -> None:
     """删除某 checkpoint 的权重目录。共享资产（VAE / torch_cache）按引用计数保留。"""
+    checkpoint = str(checkpoint).strip()
+    if (
+        not checkpoint
+        or checkpoint in {".", ".."}
+        or os.path.isabs(checkpoint)
+        or "/" in checkpoint
+        or "\\" in checkpoint
+    ):
+        raise ValueError("无效 checkpoint")
+
     module = _load_model_script()
+    if checkpoint not in module.CHECKPOINTS:
+        raise KeyError(f"未知 checkpoint: {checkpoint}")
+
     model_cfg = config.get("model", {}) or {}
     rel = model_cfg.get("pretrained_dir", "model")
-    root = rel if os.path.isabs(rel) else os.path.join(PROJECT_ROOT, rel)
-    target = os.path.join(root, checkpoint)
+    root = os.path.realpath(rel if os.path.isabs(rel) else os.path.join(PROJECT_ROOT, rel))
+    raw_target = os.path.join(root, checkpoint)
+    if os.path.islink(raw_target):
+        raise ValueError("checkpoint 目录不能是符号链接")
+    target = os.path.realpath(raw_target)
+    if os.path.commonpath((root, target)) != root or target == root:
+        raise ValueError("checkpoint 目录越界")
     if not os.path.isdir(target):
         return
     # 只删该 checkpoint 独占的目录；VAE / torch_cache 可能被其他 checkpoint 共用
-    shutil.rmtree(target, ignore_errors=True)
-    _ = module  # 保留引用：若将来按清单精确删除，用 CHECKPOINTS 计算独占文件
+    shutil.rmtree(target)
 
 
 # ------------------------------------------------------------ 任务管理 ----

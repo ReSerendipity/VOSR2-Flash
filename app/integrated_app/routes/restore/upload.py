@@ -11,6 +11,7 @@ POST /api/restore/ —— 上传图片 -> 校验（扩展名 + 魔数 + 大小�
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import threading
 import time
@@ -28,6 +29,7 @@ from app.integrated_app.dependencies import (
 from app.integrated_app.engines.vosr2_engine import RestoreParams
 from app.integrated_app.exceptions import InferenceCancelled, TaskQueueFullError
 from app.integrated_app.history_db import HistoryDB, HistoryRecord
+from app.integrated_app.middleware.request_id import current_task_id
 from app.integrated_app.model_manager import ModelManager
 from app.integrated_app.routes.restore import common
 from app.integrated_app.security.magic_check import validate_upload_magic
@@ -100,6 +102,19 @@ def _make_progress_cb(
     return _cb
 
 
+async def _mark_restore_timeout(task_id: str, history_db: HistoryDB, record_id: int | None) -> None:
+    await common.update_task_state(
+        task_id,
+        history_db,
+        status="failed",
+        error="任务执行超时",
+        message="修复超时",
+        finished_at=common.now_str(),
+    )
+    if record_id:
+        await history_db.update_record(record_id, status="failed", error="任务执行超时")
+
+
 async def _run_restore_task(
     task_id: str,
     input_path: str,
@@ -137,27 +152,45 @@ async def _run_restore_task(
         progress_cb = _make_progress_cb(task_id, history_db, cancel_event)
 
         def _run() -> str:
-            with Image.open(input_path) as img:
-                image = img.convert("RGB")
-            restore_params = RestoreParams(
-                upscale=int(params.get("upscale", 4)),
-                steps=int(params.get("steps", 1)),
-                align_method=params.get("align_method", "wavelet"),
-                seed=int(params.get("seed", 42)),
-                tile_size=int(params.get("tile_size", 0)),
-                vae_tile_size=int(params.get("vae_tile_size", 0)),
-            )
-            result = engine.restore(image, restore_params, progress_cb=progress_cb)
-            stem = os.path.splitext(os.path.basename(input_path))[0]
-            # 输入名可能带 task_id 前缀，剥掉让输出名干净
-            if stem.startswith(f"{task_id}_"):
-                stem = stem[len(task_id) + 1 :]
-            out_path = os.path.join(get_outputs_dir(), f"{stem}_vosr2_{task_id[:8]}.png")
-            result.save(out_path)
-            return out_path
+            task_token = current_task_id.set(task_id)
+            try:
+                with logger.contextualize(task_id=task_id):
+                    with Image.open(input_path) as img:
+                        image = img.convert("RGB")
+                    restore_params = RestoreParams(
+                        upscale=int(params.get("upscale", 4)),
+                        steps=int(params.get("steps", 1)),
+                        align_method=params.get("align_method", "wavelet"),
+                        seed=int(params.get("seed", 42)),
+                        tile_size=int(params.get("tile_size", 0)),
+                        vae_tile_size=int(params.get("vae_tile_size", 0)),
+                    )
+                    result = engine.restore(image, restore_params, progress_cb=progress_cb)
+                    stem = os.path.splitext(os.path.basename(input_path))[0]
+                    # 输入名可能带 task_id 前缀，剥掉让输出名干净
+                    if stem.startswith(f"{task_id}_"):
+                        stem = stem[len(task_id) + 1 :]
+                    out_path = os.path.join(get_outputs_dir(), f"{stem}_vosr2_{task_id[:8]}.png")
+                    result.save(out_path)
+                    return out_path
+            finally:
+                current_task_id.reset(task_token)
 
         loop = asyncio.get_running_loop()
-        out_path = await loop.run_in_executor(None, _run)
+        future = loop.run_in_executor(None, _run)
+        try:
+            out_path = await asyncio.shield(future)
+        except asyncio.CancelledError:
+            if cancel_event is not None:
+                cancel_event.set()
+            try:
+                out_path = await asyncio.shield(future)
+            except Exception:
+                pass
+            if out_path and os.path.exists(out_path):
+                with contextlib.suppress(OSError):
+                    os.remove(out_path)
+            raise
         if cancel_event is not None and cancel_event.is_set():
             raise InferenceCancelled(task_id)
         size = os.path.getsize(out_path)
@@ -296,6 +329,7 @@ async def upload_and_restore(
                 cancel_event,
             ),
             on_cancel=cancel_event.set,
+            on_timeout=lambda: _mark_restore_timeout(task_id, history_db, record_id),
         )
     except TaskQueueFullError as exc:
         await history_db.update_record(record_id, status="failed", error=str(exc))

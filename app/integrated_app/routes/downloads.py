@@ -309,7 +309,15 @@ async def uninstall(
         uninstall_runtime()
         return respond_success({"uninstalled": "runtime"})
     if kind == "model" and payload.target.strip():
-        uninstall_model(payload.target.strip(), config)
+        try:
+            uninstall_model(payload.target.strip(), config)
+        except KeyError:
+            return respond_error(code="BAD_REQUEST", message="未知 checkpoint", status=400)
+        except ValueError as exc:
+            return respond_error(code="BAD_REQUEST", message=str(exc), status=400)
+        except OSError:
+            logger.exception("模型卸载失败")
+            return respond_error(code="UNINSTALL_FAILED", message="模型卸载失败", status=500)
         return respond_success({"uninstalled": f"model:{payload.target.strip()}"})
     return respond_error(
         code="BAD_REQUEST", message="kind 必须是 runtime 或 model+target", status=400

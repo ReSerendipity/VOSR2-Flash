@@ -60,7 +60,7 @@ jobs:
             $expected = (Get-Content -LiteralPath $shaFile -Raw).Trim().Split(' ')[0]
             if ($hash -ne $expected) { throw "SHA256 不匹配: expected=$expected actual=$hash" }
           } else {
-            Write-Warning "Release 无 .sha256 资产，跳过比对（实际 hash: $hash）"
+            throw "Release 缺少 $exe.sha256，无法验证安装包完整性"
           }
 
       - name: No pre-existing app (clean runner sanity)
@@ -82,6 +82,7 @@ jobs:
           $p = Start-Process -FilePath $exe -ArgumentList '/S','/RELAUNCH' -PassThru
           $p | Wait-Process -Timeout 900 -ErrorAction Stop
           Write-Host "installer exited with code $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "安装器退出码非 0: $($p.ExitCode)" }
 
       - name: Assert app auto-relaunched
         shell: pwsh
@@ -120,5 +121,5 @@ jobs:
             } catch { Start-Sleep -Seconds 5 }
           }
           if (-not $ok) {
-            Write-Warning "服务 2 分钟内未就绪（runner 无模型/torch，可能只是后端缺依赖；壳进程已自动重启即证明第 7 步成立）"
+            throw "FAIL: 应用已重启但服务 2 分钟内未就绪"
           }

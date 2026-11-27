@@ -132,6 +132,30 @@ def test_task_queue_serial(tmp_path):
     assert order == ["a", "b"]
 
 
+def test_task_queue_timeout_invokes_terminal_callback():
+    from app.integrated_app.task_queue import TaskQueue
+
+    async def run():
+        queue = TaskQueue(task_timeout_seconds=1)
+        await queue.start()
+        timed_out = asyncio.Event()
+
+        async def slow():
+            await asyncio.sleep(10)
+
+        async def on_timeout():
+            timed_out.set()
+
+        try:
+            await queue.submit("slow", slow, on_timeout=on_timeout)
+            await asyncio.wait_for(timed_out.wait(), timeout=2)
+            assert queue.current_task_id() is None
+        finally:
+            await queue.stop()
+
+    asyncio.run(run())
+
+
 def test_history_db_roundtrip(tmp_path):
     from app.integrated_app.history_db import HistoryDB, HistoryRecord
 

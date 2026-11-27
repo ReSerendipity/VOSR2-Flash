@@ -19,9 +19,9 @@ def test_rust_passes_relaunch_flag():
 def test_nsis_detects_relaunch_and_execs_app():
     nsi = _read("scripts/installer/setup.nsi")
     assert '${StrStr} $0 "$CMDLINE" "/RELAUNCH"' in nsi, "NSIS 未检测 /RELAUNCH 标志"
-    assert r"""Exec '"$INSTDIR\VOSR2Flash.exe"'""" in nsi, (
-        "NSIS 未在装完后拉起主程序（第 7 步自动重启缺失）"
-    )
+    assert (
+        r"""Exec '"$INSTDIR\VOSR2Flash.exe"'""" in nsi
+    ), "NSIS 未在装完后拉起主程序（第 7 步自动重启缺失）"
 
 
 def test_frontend_announces_auto_restart():
@@ -35,3 +35,15 @@ def test_ci_verify_workflow_exists():
     assert wf.exists(), "缺 CI 端到端验收 workflow"
     text = wf.read_text(encoding="utf-8")
     assert "/RELAUNCH" in text, "验收 workflow 未带 /RELAUNCH 参数"
+
+
+def test_frontend_does_not_claim_unverified_rollback():
+    js = _read("desktop/src/desktop-bridge.js")
+    assert "已自动回滚" not in js
+
+
+def test_ci_verify_requires_hash_exit_code_and_health():
+    text = _read(".github/workflows/verify-relaunch.yml")
+    assert "Release 缺少 $exe.sha256" in text
+    assert "if ($p.ExitCode -ne 0)" in text
+    assert 'throw "FAIL: 应用已重启但服务 2 分钟内未就绪"' in text

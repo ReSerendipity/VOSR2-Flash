@@ -160,7 +160,7 @@
     ensureDialog();
     var body = document.getElementById("vdu-body");
     var actions = document.getElementById("vdu-actions");
-    if (body) body.innerHTML = '<div style="color:#c0392b">更新失败（已自动回滚，应用不受影响）：</div><div style="margin-top:8px;font-size:13px">' + escapeHtml(msg) + "</div>";
+    if (body) body.innerHTML = '<div style="color:#c0392b">更新失败，请重试或检查安装日志：</div><div style="margin-top:8px;font-size:13px">' + escapeHtml(msg) + "</div>";
     if (actions) {
       actions.innerHTML = '<button data-a="close" style="padding:8px 20px;border:none;border-radius:6px;background:#eee;cursor:pointer">关闭</button>';
       actions.onclick = function (e) { if (e.target.getAttribute("data-a") === "close") closeDialog(); };
@@ -196,8 +196,8 @@
       }
     });
     listen("update-progress", function (p) { renderProgress(p); });
-    // 单一路线：下载完整安装包后启动 NSIS /S，应用会被安装器关闭。
-    // 安装器接管后壳不再存活，不会有 update-done；提示用户安装完手动重开。
+    // 单一路线：下载完整安装包后启动 NSIS /S /RELAUNCH，应用会被安装器关闭。
+    // 安装器接管后壳不再存活，不会有 update-done；安装结果由 relaunch 验收门验证。
     listen("update-installing", function (r) {
       ensureDialog();
       var body = document.getElementById("vdu-body");
