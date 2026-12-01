@@ -1,7 +1,7 @@
 # 架构 — VOSR2-Flash
 
 > 治理定位：`delivery=release`、`lifecycle=active`（`governance/desired-state.json`）。
-> 本文按 2026-11-03 的实际目录结构生成，2026-11-10 复核文件数；数据流与边界须由维护者在实现变更时同步复核。
+> 本文按 2026-11-03 的实际目录结构生成，2026-11-29 复核文件数（tracked 文件口径）；数据流与边界须由维护者在实现变更时同步复核。
 
 ## 1. 定位
 
@@ -10,24 +10,24 @@
 ## 2. 组件与依赖方向
 
 ```text
-应用层：app/ (79)、desktop/ (54)
-工具层：scripts/ (16)
+应用层：app/ (83)、desktop/ (53)
+工具层：scripts/ (20)
 资产层：model/ (3)
-测试层：tests/ (21)
-支撑层：docs/ (17)、.github/ (10)
+测试层：tests/ (25)
+支撑层：docs/ (18)、.github/ (12)
 其他层：vosr/ (12)、data/ (2)、.githooks/ (1)、logs/ (1)、outputs/ (1)、_archive/ (2)
 根级层：根级文件 (21)
 ```
 
 | 组件 | 目录 | 文件数 | 代表文件 |
 |---|---|---|---|
-| `app` | `app/` | 79 | `app/__init__.py`, `app/downloads_catalog.json`, `app/integrated_app/__init__.py` |
-| `desktop` | `desktop/` | 54 | `desktop/README.md`, `desktop/package.json`, `desktop/src-tauri/Cargo.lock` |
+| `app` | `app/` | 83 | `app/__init__.py`, `app/downloads_catalog.json`, `app/integrated_app/__init__.py` |
+| `desktop` | `desktop/` | 53 | `desktop/README.md`, `desktop/package.json`, `desktop/src-tauri/Cargo.lock` |
 | 根级文件 | `/` | 21 | `.editorconfig`, `.gitattributes`, `.gitignore` |
-| `docs` | `docs/` | 17 | `docs/INDEX.md`, `docs/安装包构建与溯源.md`, `docs/adr/0004-tauri-desktop-shell.md` |
+| `docs` | `docs/` | 18 | `docs/INDEX.md`, `docs/安装包构建与溯源.md`, `docs/adr/0004-tauri-desktop-shell.md` |
 | `vosr` | `vosr/` | 12 | `vosr/UPSTREAM.md`, `vosr/__init__.py`, `vosr/models/__init__.py` |
-| `scripts` | `scripts/` | 16 | `scripts/build_desktop_bundle.ps1`, `scripts/build_runtime_bundle.py`, `scripts/check_layout.py` |
-| `tests` | `tests/` | 21 | `tests/conftest.py`, `tests/test_api_extended.py`, `tests/test_app_smoke.py` |
+| `scripts` | `scripts/` | 20 | `scripts/build_desktop_bundle.ps1`, `scripts/build_runtime_bundle.py`, `scripts/check_layout.py` |
+| `tests` | `tests/` | 25 | `tests/conftest.py`, `tests/test_api_extended.py`, `tests/test_app_smoke.py` |
 | `data` | `data/` | 2 | `data/checkpoints/.gitkeep`, `data/uploads/.gitkeep` |
 | `model` | `model/` | 3 | `model/.gitkeep`, `model/README.md`, `model/WEIGHTS_SHA256.json` |
 | `.githooks` | `.githooks/` | 1 | `.githooks/commit-msg` |

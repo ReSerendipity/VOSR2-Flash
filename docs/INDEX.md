@@ -31,6 +31,8 @@
 | [docs/用户手册.md](用户手册.md) | 面向使用者的完整手册：参数选择、查看器操作、安全开关、故障排查、CLI 工具 | 现行 |
 | [docs/USER_AGREEMENT.md](USER_AGREEMENT.md) | 使用合规声明：生成式超分的固有局限与使用边界 | 现行 |
 | [docs/e2e-testing.md](e2e-testing.md) | 浏览器级 E2E 测试层：跑法、断言清单、负控记录与刻意未覆盖面 | 现行 |
+| [docs/恢复与排障.md](恢复与排障.md) | 任务级崩溃恢复、原子 PNG 输出、失败注入与常见运维排障 | 历史（未跟踪基线；E2E 进度见 `docs/e2e-testing.md`） |
+| [docs/VOSR2-Flash-审查与恢复报告.md](VOSR2-Flash-审查与恢复报告.md) | 代码审查、恢复方案、安全审计、结构梳理与验证边界 | 历史（未跟踪基线；文中“E2E 仅 collect-only”已被后续 329 passed 超越） |
 
 ### 发布与治理
 
@@ -67,6 +69,6 @@
 
 ## 统计
 
--  tracked `.md` 文件总数：**24**（含本索引）
-- 现行：19 ｜ 历史：4 ｜ 废弃：0
-- 主要目录：`docs/`（12）、根目录（6）、`_archive/`（2）、`desktop/`（1）、`model/`（1）、`evalset/`（1）、`vosr/`（1）
+- tracked `.md` 文件总数：**26**（2026-11-29 `git ls-files` 实测；含本索引）
+- 现行：19 ｜ 历史：6 ｜ 废弃：0（2026-11-29 将审查/恢复两篇未跟踪基线改标历史）
+- 主要目录：`docs/`（**12** tracked；另有 2 篇未跟踪：`VOSR2-Flash-审查与恢复报告.md`、`恢复与排障.md`）、根目录（6）、`_archive/`（2）、`local/agents/`（2）、`desktop/`（1）、`model/`（1）、`evalset/`（1）、`vosr/`（1）

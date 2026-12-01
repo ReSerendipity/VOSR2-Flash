@@ -37,7 +37,7 @@ def completed_task(app, client):
 
     task_id = uuid.uuid4().hex[:16]
     src = uploads / f"{task_id}_media_test.png"
-    out = outputs / f"media_test_vosr2_{task_id[:8]}.png"
+    out = outputs / f"media_test_vosr2_{task_id}.png"
     src.write_bytes(_png_bytes())
     out.write_bytes(_png_bytes(size=(128, 96), color=(30, 140, 90)))
     now = time.strftime("%Y-%m-%d %H:%M:%S")

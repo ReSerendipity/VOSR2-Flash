@@ -131,7 +131,7 @@ def test_batch_queue_three_files_in_order(page, e2e_server, tmp_path) -> None:
         "#queueSummary"
     )
 
-    # ④ 落盘：恰好 3 个新成品，命名 <输入名>_vosr2_<task_id 前 8 位>.png
+    # ④ 落盘：恰好 3 个新成品，命名 <输入名>_vosr2_<完整 16 位 task_id>.png
     produced = output_files(e2e_server.outputs) - outputs_before
     assert len(produced) == 3, f"落盘数量不对: {sorted(produced)}"
     suffixes = set()
@@ -140,7 +140,7 @@ def test_batch_queue_three_files_in_order(page, e2e_server, tmp_path) -> None:
         matched = [p for p in produced if p.startswith(f"{stem}_vosr2_")]
         assert len(matched) == 1, f"{name} 没有唯一的成品: {sorted(produced)}"
         suffix = matched[0][len(f"{stem}_vosr2_") : -len(".png")]
-        assert len(suffix) == 8 and all(c in "0123456789abcdef" for c in suffix), matched[0]
+        assert len(suffix) == 16 and all(c in "0123456789abcdef" for c in suffix), matched[0]
         suffixes.add(suffix)
         full = os.path.join(e2e_server.outputs, matched[0])
         with Image.open(full) as img:
@@ -150,7 +150,7 @@ def test_batch_queue_three_files_in_order(page, e2e_server, tmp_path) -> None:
             f"{matched[0]} 中心像素 {center} 与输入 {name} 的 {color} 不符"
             "（批量把某一张的结果复制了三份？）"
         )
-    # 三个 task_id 前缀互不相同：三张是三个独立任务，不是同一个任务被复用
+    # 三个 task_id 互不相同：三张是三个独立任务，不是同一个任务被复用
     assert len(suffixes) == 3, suffixes
 
     # ⑤ 批量结束后停在**最后一张**的结果上（btnDownload 的 href 里就是那个 task_id）

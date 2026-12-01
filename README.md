@@ -76,7 +76,7 @@ VOSR2-Flash 是基于 [VOSR2](https://github.com/cswry/VOSR)（CVPR 2026）开�
 `VOSR2Flash-Setup-v<版本>.exe`（单文件安装包，数据卷已内嵌，无需另外下载任何分卷），双击安装即可。
 同批发布 `*.exe.sha256` 与 `*.provenance.json`（构建溯源），供校验。
 「检查更新」下载的是**同一个完整安装包**，SHA256 校验后静默覆盖安装；用户数据（历史、
-权重、已装 torch 环境、个人配置）在覆盖安装中全部保留，装完手动重开即可用上新功能。
+权重、已装 torch 环境、个人配置）在覆盖安装中全部保留，`/S /RELAUNCH` 装完自动重启即可用上新功能。
 构建与校验流程见 [`docs/安装包构建与溯源.md`](docs/安装包构建与溯源.md)。
 
 壳只负责窗口/托盘/进程托管，业务仍是同一个 FastAPI 后端——桌面端与浏览器端共用一套代码。
@@ -115,7 +115,7 @@ VOSR2-Flash 是基于 [VOSR2](https://github.com/cswry/VOSR)（CVPR 2026）开�
 | 操作系统 | Windows（推荐）/ Linux |
 | GPU | NVIDIA CUDA GPU（必须，≥8 GB 显存跑 1.4B；不支持 CPU 推理） |
 | Python | 3.12+ |
-| torch | ≥ 2.7（cu128；RTX 50 系 sm_120 必须） |
+| torch | 2.10.0（cu128；RTX 50 系 sm_120 必须） |
 
 #### 模型选型
 
@@ -125,6 +125,7 @@ VOSR2-Flash 是基于 [VOSR2](https://github.com/cswry/VOSR)（CVPR 2026）开�
 | `VOSR_1.4B_os` | 一步蒸馏 | 同上 | 8 GB | ~6.6 GB | VOSR 1.0 蒸馏版 |
 | `VOSR_1.4B_ms` | 多步(25) | 同上 | 8 GB | ~6.6 GB | CFG 可调，忠实度优先 |
 | `VOSR_0.5B_os` | 一步蒸馏 | 0.5B DiT + SD2.1 VAE + DINOv2-B | 4 GB | ~2.5 GB | 低显存备选 |
+| `VOSR_0.5B_ms` | 多步(25) | 0.5B DiT + SD2.1 VAE + DINOv2-B | 4 GB | ~2.5 GB | 低显存备选，CFG 可调 |
 
 配套必需文件：1.4B 系用 `Qwen-Image-vae-2d/`（2D VAE）+
 `torch_cache/checkpoints/dinov2_vitl14_pretrain.pth`；0.5B 系用
@@ -162,6 +163,8 @@ DINOv2 架构已本地 vendored，无需 clone 上游仓库。
 - [docs/INDEX.md](docs/INDEX.md)：全仓文档总索引（路径 / 用途 / 状态 / 最后核对日期）。
 - [docs/README.md](docs/README.md)：docs 文档索引（使用文档 / 发布治理 / ADR / 分发形态）。
 - [docs/用户手册.md](docs/用户手册.md)：面向使用者的完整手册（参数怎么选、查看器操作、安全开关、故障排查、命令行工具）。
+- [docs/恢复与排障.md](docs/恢复与排障.md)：任务级崩溃恢复、原子输出、幂等队列与端口/上传/数据库排障。
+- [docs/VOSR2-Flash-审查与恢复报告.md](docs/VOSR2-Flash-审查与恢复报告.md)：代码审查、恢复方案、安全审计、结构梳理与验证边界。
 - [docs/release-governance.md](docs/release-governance.md)：发布 / 回滚治理（版本位同步、资产清单与 SHA-256 校验、draft 人工审核、回滚方式）。
 - [docs/USER_AGREEMENT.md](docs/USER_AGREEMENT.md)：使用合规声明。
 - [docs/agent-contract.md](docs/agent-contract.md)：自动化 agent 协作契约。
@@ -201,7 +204,7 @@ VOSR2-Flash is a standalone image super-resolution toolkit built on [VOSR2](http
 - **Live progress**: SSE pushes every stage (load / encode / feature / sample / decode / align) plus elapsed and ETA.
 - **History**: SQLite-persisted tasks with thumbnails — paginate, compare, download, delete.
 - **Workflow details**: local parameter presets, Ctrl+V paste upload, output-size & ETA estimate, PNG/JPEG/WebP download, one-click retry on failure, keyboard shortcuts (0/1/±/M/C).
-- **Bilingual UI**: Simplified Chinese / Traditional Chinese / English; theme follows the system and can be overridden.
+- **Trilingual UI**: Simplified Chinese / Traditional Chinese / English; theme follows the system and can be overridden.
 - **Security baseline**: loopback-only bind, CSP / security headers, upload magic-byte check, rate limit, path allow-list; optional HTTP Basic Auth (with brute-force ban) and CSRF double-submit protection, both off by default and toggled in `config.yaml`.
 
 ### Screenshots
@@ -283,7 +286,7 @@ development and Linux.
 | OS | Windows (recommended) / Linux |
 | GPU | NVIDIA CUDA GPU (mandatory; ≥8 GB for 1.4B; CPU inference is not supported) |
 | Python | 3.12+ |
-| torch | ≥ 2.7 (cu128; required for RTX 50-series sm_120) |
+| torch | 2.10.0 (cu128; required for RTX 50-series sm_120) |
 
 #### Checkpoints
 
@@ -293,6 +296,7 @@ development and Linux.
 | `VOSR_1.4B_os` | one-step distilled | same | 8 GB | ~6.6 GB | VOSR 1.0 distilled |
 | `VOSR_1.4B_ms` | multi-step (25) | same | 8 GB | ~6.6 GB | CFG tunable, fidelity-first |
 | `VOSR_0.5B_os` | one-step distilled | 0.5B DiT + SD2.1 VAE + DINOv2-B | 4 GB | ~2.5 GB | Low-VRAM fallback |
+| `VOSR_0.5B_ms` | multi-step (25) | 0.5B DiT + SD2.1 VAE + DINOv2-B | 4 GB | ~2.5 GB | Low-VRAM fallback, CFG tunable |
 
 Required companion files: the 1.4B family uses `Qwen-Image-vae-2d/` (2D VAE) plus
 `torch_cache/checkpoints/dinov2_vitl14_pretrain.pth`; the 0.5B family uses
@@ -329,6 +333,7 @@ The DINOv2 architecture is vendored locally — no upstream clone needed.
 
 - [docs/INDEX.md](docs/INDEX.md): repository-wide document index (path / purpose / status / last reviewed).
 - [docs/用户手册.md](docs/用户手册.md): end-user manual (parameter choices, viewer controls, security switches, troubleshooting, CLI tools).
+- [docs/VOSR2-Flash-审查与恢复报告.md](docs/VOSR2-Flash-审查与恢复报告.md): code review, recovery design, security audit, repository map, and verification boundaries.
 - [docs/release-governance.md](docs/release-governance.md): release / rollback governance (version-bump sync, asset manifest + SHA-256, draft human review, rollback procedure).
 - [docs/USER_AGREEMENT.md](docs/USER_AGREEMENT.md): usage terms.
 - [docs/agent-contract.md](docs/agent-contract.md): automation-agent collaboration contract.

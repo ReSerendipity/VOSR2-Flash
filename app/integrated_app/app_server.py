@@ -139,6 +139,25 @@ async def _model_idle_unload_loop(model_manager: ModelManager, idle_minutes: int
             model_manager.unload_if_idle()
 
 
+async def _recover_orphans_background(
+    history_db: HistoryDB, task_queue: TaskQueue, model_manager: ModelManager
+) -> None:
+    from app.integrated_app.orphan_recovery import recover_orphans
+
+    try:
+        recovery = await recover_orphans(history_db, task_queue, model_manager, wait_for_space=True)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("后台孤儿恢复失败；遗留任务保持 pending/processing，等待下次启动重试")
+        return
+    if recovery["requeued"] or recovery["marked_failed"]:
+        logger.info(
+            f"崩溃恢复: 续跑 {recovery['requeued']} 个遗留任务，"
+            f"回收 {recovery['marked_failed']} 个中断任务"
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     config = app.state.config
@@ -146,19 +165,13 @@ async def lifespan(app: FastAPI):
     history_db: HistoryDB = app.state.history_db
     await history_db.initialize()
 
-    # 孤儿回收与续跑（崩溃恢复）：必须在队列启动前对账——重新入队的任务
-    # 随 worker 启动即刻执行，不会被启动窗口期内的新上传插队。
-    from app.integrated_app.orphan_recovery import recover_orphans
-
+    # 先启动 worker，再后台对账；队列满时恢复任务等待空位，不阻塞 lifespan。
     task_queue: TaskQueue = app.state.task_queue
-    recovery = await recover_orphans(history_db, task_queue, app.state.model_manager)
-    if recovery["requeued"] or recovery["marked_failed"]:
-        logger.info(
-            f"崩溃恢复: 续跑 {recovery['requeued']} 个遗留任务，"
-            f"回收 {recovery['marked_failed']} 个中断任务"
-        )
-
     await task_queue.start()
+    app.state.orphan_recovery_task = asyncio.create_task(
+        _recover_orphans_background(history_db, task_queue, app.state.model_manager),
+        name="orphan-recovery",
+    )
 
     idle_minutes = int(config.get("model", {}).get("idle_unload_minutes", 15) or 0)
     if idle_minutes > 0:
@@ -182,6 +195,14 @@ async def lifespan(app: FastAPI):
     yield
 
     # ── 关闭 ──
+    # 先停止恢复，避免关闭过程中继续改写数据库或等待队列空位。
+    recovery_task = getattr(app.state, "orphan_recovery_task", None)
+    if recovery_task:
+        recovery_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await recovery_task
+        app.state.orphan_recovery_task = None
+
     idle_task = getattr(app.state, "model_idle_unload_task", None)
     if idle_task:
         idle_task.cancel()

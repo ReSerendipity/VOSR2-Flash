@@ -94,7 +94,7 @@ pwsh -File scripts\installer\build_setup.ps1 `
 - **`bootstrap` 目录名三处必须一致**——`python_process.rs::detect_python_mode`、
   后端 `_runtime_dir()`、打包脚本 `$BootstrapDirName`。改名要三处同步，否则壳认不出引导态。
 
-实测（2026-10-30，Windows 11 / Rust 1.99.1）：壳 `17,209,344 B`（16.4 MiB）；
+历史实测（2026-10-30，Windows 11 / Rust 1.99.1，供参考）：壳 `17,209,344 B`（16.4 MiB）；
 **瘦包数据卷 20.0 MB**（用最小解释器冒烟：载荷 66.8 MB /
 2320 文件压到 20.0 MB，单卷即可，无需分卷）。对比旧的全量数据卷：本机 `model/` 12 GB +
 torch 运行时约需 8 个 1900MB 分卷。
@@ -112,12 +112,13 @@ torch 运行时约需 8 个 1900MB 分卷。
 - 历史版本曾并存一条代码增量路线（`app-v{ver}.zip` + 原子换载），已移除：
   维护两条产线/两类资产得不偿失，且 Tauri v2 官方 updater 在 Windows 上同样复用完整 NSIS 安装包
 - 执行序列（`updater.rs`）：扫 Release 资产 → 下载完整 exe → SHA256 校验 →
-  以 `/S` 静默启动 NSIS → 安装器自带 `KillRunning` 杀掉壳与 Python 后覆盖安装 → 用户手动重开
+  以 `/S /RELAUNCH` 静默启动 NSIS → 安装器自带 `KillRunning` 杀掉壳与 Python 后覆盖安装 →
+  NSIS 检测到 `/RELAUNCH` 标志后自动拉起主程序
 - 用户数据不丢：安装段只覆盖同名文件、不删整个 `$INSTDIR`；`model/` `data/` `outputs/`
   `logs/` 与 `bootstrap/` 内已装 torch 保留（只有卸载段才 `RMDir /r "$INSTDIR"`）；
   **用户改过的 `config.yaml` 由安装器解压前备份、解压后还原**（数据卷自带默认配置）
 - 与 Tauri 官方 updater 的差异：官方传 `/S /UPDATE /ARGS` 并让安装器自动重启应用；
-  本项目 NSIS 是自写的（不认 `/UPDATE`），故只用 `/S`，装完提示用户手动重启
+  本项目 NSIS 是自写的（不认 `/UPDATE`），改用 `/S /RELAUNCH`，装完自动重启应用
 - 旧式 `app.bak/` 原子换载/自动回滚随增量路线一并退役；曾注册但从未调用的
   `tauri-plugin-updater` 及其 pubkey/endpoint 死配置一并删除
 

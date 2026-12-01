@@ -22,17 +22,21 @@ from app.integrated_app.middleware.request_id import current_task_id
 TaskFactory = Callable[[], Awaitable[None]]
 CancelCallback = Callable[[], None]
 TimeoutCallback = Callable[[], Awaitable[None]]
+QueueItem = tuple[str, TaskFactory, CancelCallback | None, TimeoutCallback | None]
 
 MAX_WORKER_RESTARTS = 3
 
 
 class TaskQueue:
     def __init__(self, *, maxsize: int = 100, task_timeout_seconds: int = 86400):
-        self._queue: asyncio.Queue = asyncio.Queue(maxsize=max(0, maxsize))
+        self._queue: asyncio.Queue[QueueItem | None] = asyncio.Queue(maxsize=max(0, maxsize))
         self._cancelled_ids: set[str] = set()
+        self._reserved_ids: set[str] = set()
+        self._space_waiters: dict[str, asyncio.Future[None]] = {}
         self._current_task_id: str | None = None
         self._worker_task: asyncio.Task | None = None
         self._running = False
+        self._stopping = False
         self._task_timeout = max(1, task_timeout_seconds)
         self._restart_count = 0
         self._cancel_callbacks: dict[str, CancelCallback] = {}
@@ -42,15 +46,26 @@ class TaskQueue:
         if self._worker_task is not None:
             return
         self._running = True
+        self._stopping = False
         self._restart_count = 0
         self._worker_task = asyncio.create_task(self._worker_guarded())
         logger.info("任务队列 worker 已启动")
 
     async def stop(self) -> None:
         self._running = False
+        self._stopping = True
+        # 关闭时未执行的条目保持数据库 pending，留给下次启动恢复；内存预留必须释放。
+        while True:
+            try:
+                item = self._queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+            if item is not None:
+                self._release_task_id(item[0])
+        self._notify_space_waiters()
         if self._worker_task is not None:
-            with contextlib.suppress(asyncio.QueueFull):
-                self._queue.put_nowait(None)
+            if self._current_task_id is None:
+                self._worker_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._worker_task
             self._worker_task = None
@@ -63,23 +78,60 @@ class TaskQueue:
         coro_factory: TaskFactory,
         on_cancel: CancelCallback | None = None,
         on_timeout: TimeoutCallback | None = None,
-    ) -> None:
-        """提交任务；coro_factory 在 worker 实际执行时才调用（避免悬挂协程）。"""
-        if self._queue.full():
-            raise TaskQueueFullError("任务队列已满，请稍后再试")
-        self._queue.put_nowait((task_id, coro_factory, on_cancel, on_timeout))
-        logger.info(f"任务已入队: {task_id} (队列长度 {self._queue.qsize()})")
+        wait_for_space: bool = False,
+    ) -> bool:
+        """提交任务并返回是否入队；同一 task_id 在排队/运行期间保持幂等。"""
+        if task_id in self._reserved_ids:
+            return False
+
+        # 必须在首次 await 前预留，避免并发提交同一 ID 时重复入队。
+        self._reserved_ids.add(task_id)
+        accepted = False
+        item: QueueItem = (task_id, coro_factory, on_cancel, on_timeout)
+        try:
+            if self._stopping:
+                return False
+            while self._queue.full():
+                if self._stopping or task_id in self._cancelled_ids:
+                    return False
+                if not wait_for_space:
+                    raise TaskQueueFullError("任务队列已满，请稍后再试")
+                waiter = asyncio.get_running_loop().create_future()
+                self._space_waiters[task_id] = waiter
+                try:
+                    await waiter
+                finally:
+                    self._space_waiters.pop(task_id, None)
+            # 空位通知与 request_cancel/stop 可能同时发生，入队前再检查一次。
+            if self._stopping or task_id in self._cancelled_ids:
+                return False
+            self._queue.put_nowait(item)
+            accepted = True
+            logger.info(f"任务已入队: {task_id} (队列长度 {self._queue.qsize()})")
+            return True
+        finally:
+            if not accepted:
+                self._release_task_id(task_id)
 
     def request_cancel(self, task_id: str) -> None:
         """请求取消：运行中的调用 on_cancel 让推理线程协作退出。"""
+        if task_id not in self._reserved_ids:
+            return
         self._cancelled_ids.add(task_id)
         callback = self._cancel_callbacks.pop(task_id, None)
         if callback:
             with contextlib.suppress(Exception):
                 callback()
+        waiter = self._space_waiters.get(task_id)
+        if waiter is not None and not waiter.done():
+            waiter.set_result(None)
 
     def is_cancelled(self, task_id: str) -> bool:
         return task_id in self._cancelled_ids
+
+    def is_active(self, task_id: str) -> bool:
+        """task_id 是否已预留（等待空位、排队或运行中）。"""
+        return task_id in self._reserved_ids
 
     def current_task_id(self) -> str | None:
         return self._current_task_id
@@ -93,6 +145,19 @@ class TaskQueue:
             "current_task_id": self._current_task_id,
             "worker_running": bool(worker and not worker.done()),
         }
+
+    def _notify_space_waiters(self) -> None:
+        for waiter in tuple(self._space_waiters.values()):
+            if not waiter.done():
+                waiter.set_result(None)
+
+    def _release_task_id(self, task_id: str) -> None:
+        self._reserved_ids.discard(task_id)
+        self._cancelled_ids.discard(task_id)
+        self._cancel_callbacks.pop(task_id, None)
+        waiter = self._space_waiters.get(task_id)
+        if waiter is not None and not waiter.done():
+            waiter.set_result(None)
 
     # ── worker ──────────────────────────────────────────────────────────────
     async def _worker_guarded(self) -> None:
@@ -117,9 +182,9 @@ class TaskQueue:
             if item is None:  # 哨兵：停止
                 return
             task_id, coro_factory, on_cancel, on_timeout = item
+            self._notify_space_waiters()
             if task_id in self._cancelled_ids:
-                self._cancelled_ids.discard(task_id)
-                self._cancel_callbacks.pop(task_id, None)
+                self._release_task_id(task_id)
                 logger.info(f"任务在排队期间被取消，跳过执行: {task_id}")
                 continue
             self._current_task_id = task_id
@@ -143,5 +208,4 @@ class TaskQueue:
             finally:
                 current_task_id.reset(task_token)
                 self._current_task_id = None
-                self._cancel_callbacks.pop(task_id, None)
-                self._cancelled_ids.discard(task_id)
+                self._release_task_id(task_id)

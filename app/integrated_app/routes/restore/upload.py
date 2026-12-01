@@ -18,6 +18,7 @@ import time
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from loguru import logger
+from PIL import Image
 
 from app.integrated_app.config import PROJECT_ROOT
 from app.integrated_app.dependencies import (
@@ -65,6 +66,47 @@ def get_outputs_dir() -> str:
     path = os.path.join(PROJECT_ROOT, "outputs")
     os.makedirs(path, exist_ok=True)
     return path
+
+
+def restore_output_path(task_id: str, input_path: str, *, legacy: bool = False) -> str:
+    """任务输出路径的唯一规则；legacy=True 用于对账旧版 8 位 ID 输出。"""
+    stem = os.path.splitext(os.path.basename(input_path))[0]
+    if stem.startswith(f"{task_id}_"):
+        stem = stem[len(task_id) + 1 :]
+    output_task_id = task_id[:8] if legacy else task_id
+    return os.path.join(get_outputs_dir(), f"{stem}_vosr2_{output_task_id}.png")
+
+
+def save_restore_result(result: Image.Image, out_path: str) -> None:
+    """先写同目录临时文件，完整保存成功后原子替换最终输出。"""
+    part_path = f"{out_path}.part"
+    try:
+        result.save(part_path, format="PNG")
+        os.replace(part_path, out_path)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(part_path)
+
+
+def is_complete_restore_output(out_path: str) -> bool:
+    """最终文件必须存在且可通过 Pillow 完整性校验，避免把 legacy 半文件当完成。"""
+    try:
+        with Image.open(out_path) as image:
+            if image.format != "PNG":
+                return False
+            image.verify()
+        return True
+    except (OSError, SyntaxError, ValueError):
+        return False
+
+
+def _remove_restore_artifacts(out_path: str, *, remove_final: bool = True) -> None:
+    if not out_path:
+        return
+    paths = (out_path, f"{out_path}.part") if remove_final else (f"{out_path}.part",)
+    for path in paths:
+        with contextlib.suppress(OSError):
+            os.remove(path)
 
 
 def _make_progress_cb(
@@ -115,6 +157,71 @@ async def _mark_restore_timeout(task_id: str, history_db: HistoryDB, record_id: 
         await history_db.update_record(record_id, status="failed", error="任务执行超时")
 
 
+async def _complete_published_restore(
+    task_id: str,
+    record_id: int | None,
+    out_path: str,
+    history_db: HistoryDB,
+    started: float,
+) -> bool:
+    """为已原子发布的输出补记 completed；失败时回退 processing 供启动对账。"""
+    try:
+        size = os.path.getsize(out_path)
+    except OSError:
+        logger.exception(f"已发布输出读取大小失败，保留 PNG 等待启动对账: {task_id}")
+        return False
+    elapsed = round(time.monotonic() - started, 2)
+    for attempt in range(2):
+        try:
+            await common.update_task_state(
+                task_id,
+                history_db,
+                status="completed",
+                progress=1.0,
+                message="修复完成",
+                current_stage="done",
+                output_path=out_path,
+                output_size=size,
+                processing_time=elapsed,
+                finished_at=common.now_str(),
+            )
+            break
+        except (Exception, asyncio.CancelledError):
+            if attempt == 0:
+                logger.exception(f"已发布输出补记 task completed 失败，重试一次: {task_id}")
+                continue
+            logger.exception(f"已发布输出补记 completed 失败，保留 PNG 等待启动对账: {task_id}")
+            return False
+
+    try:
+        if record_id:
+            await history_db.update_record(
+                record_id,
+                status="completed",
+                output_file=out_path,
+                output_size=size,
+                processing_time=elapsed,
+            )
+    except (Exception, asyncio.CancelledError):
+        logger.exception(f"已发布输出补记 record completed 失败，保留 PNG 并回退 task: {task_id}")
+        try:
+            await common.update_task_state(
+                task_id,
+                history_db,
+                status="processing",
+                error="",
+                message="等待恢复对账",
+                finished_at=None,
+            )
+        except (Exception, asyncio.CancelledError):
+            logger.exception(
+                f"任务 completed 回退 processing 失败，下次启动可能无法自动对账: {task_id}"
+            )
+        return False
+    logger.info(f"任务完成: {task_id} -> {out_path}")
+    return True
+
+
 async def _run_restore_task(
     task_id: str,
     input_path: str,
@@ -125,8 +232,6 @@ async def _run_restore_task(
     cancel_event: threading.Event | None = None,
 ) -> None:
     """worker 中执行的实际推理协程（同步引擎调用放线程池）。"""
-    from PIL import Image
-
     if cancel_event is not None and cancel_event.is_set():
         logger.info(f"任务在执行前已被取消，跳过: {task_id}")
         return
@@ -134,9 +239,11 @@ async def _run_restore_task(
     task_row = await history_db.get_task(task_id)
     record_id = task_row.get("record_id") if task_row else None
     started = time.monotonic()
-    out_path: str | None = None
+    out_path = ""
+    published = False
 
     try:
+        out_path = restore_output_path(task_id, input_path)
         if cancel_event is not None and cancel_event.is_set():
             raise InferenceCancelled(task_id)
         await common.update_task_state(
@@ -152,6 +259,7 @@ async def _run_restore_task(
         progress_cb = _make_progress_cb(task_id, history_db, cancel_event)
 
         def _run() -> str:
+            nonlocal published
             task_token = current_task_id.set(task_id)
             try:
                 with logger.contextualize(task_id=task_id):
@@ -166,12 +274,8 @@ async def _run_restore_task(
                         vae_tile_size=int(params.get("vae_tile_size", 0)),
                     )
                     result = engine.restore(image, restore_params, progress_cb=progress_cb)
-                    stem = os.path.splitext(os.path.basename(input_path))[0]
-                    # 输入名可能带 task_id 前缀，剥掉让输出名干净
-                    if stem.startswith(f"{task_id}_"):
-                        stem = stem[len(task_id) + 1 :]
-                    out_path = os.path.join(get_outputs_dir(), f"{stem}_vosr2_{task_id[:8]}.png")
-                    result.save(out_path)
+                    save_restore_result(result, out_path)
+                    published = True
                     return out_path
             finally:
                 current_task_id.reset(task_token)
@@ -187,44 +291,22 @@ async def _run_restore_task(
                 out_path = await asyncio.shield(future)
             except Exception:
                 pass
-            if out_path and os.path.exists(out_path):
-                with contextlib.suppress(OSError):
-                    os.remove(out_path)
+            if published:
+                await _complete_published_restore(task_id, record_id, out_path, history_db, started)
+                return
+            _remove_restore_artifacts(out_path)
             raise
         if cancel_event is not None and cancel_event.is_set():
             raise InferenceCancelled(task_id)
-        size = os.path.getsize(out_path)
-
-        elapsed = round(time.monotonic() - started, 2)
-        await common.update_task_state(
-            task_id,
-            history_db,
-            status="completed",
-            progress=1.0,
-            message="修复完成",
-            current_stage="done",
-            output_path=out_path,
-            output_size=size,
-            processing_time=elapsed,
-            finished_at=common.now_str(),
-        )
-        if record_id:
-            await history_db.update_record(
-                record_id,
-                status="completed",
-                output_file=out_path,
-                output_size=size,
-                processing_time=elapsed,
-            )
-        logger.info(f"任务完成: {task_id} -> {out_path}")
+        await _complete_published_restore(task_id, record_id, out_path, history_db, started)
+        return
 
     except InferenceCancelled:
         logger.info(f"任务已取消: {task_id}")
-        if out_path and os.path.exists(out_path):
-            try:
-                os.remove(out_path)
-            except OSError:
-                pass
+        if published:
+            await _complete_published_restore(task_id, record_id, out_path, history_db, started)
+            return
+        _remove_restore_artifacts(out_path)
         await common.update_task_state(
             task_id,
             history_db,
@@ -236,8 +318,21 @@ async def _run_restore_task(
         if record_id:
             await history_db.update_record(record_id, status="cancelled", error="用户取消")
 
+    except asyncio.CancelledError:
+        if published:
+            await _complete_published_restore(task_id, record_id, out_path, history_db, started)
+        else:
+            _remove_restore_artifacts(out_path)
+            raise
+        return
+
     except Exception as exc:
         logger.exception(f"任务失败: {task_id}")
+        if published:
+            await _complete_published_restore(task_id, record_id, out_path, history_db, started)
+            return
+
+        _remove_restore_artifacts(out_path)
         # OOM 等 CUDA 错误后上下文可能中毒：卸载引擎释放显存，
         # 给后续任务一次干净的重载机会（模型会再次懒加载）。
         if "out of memory" in str(exc).lower() or "cuda" in str(exc).lower():

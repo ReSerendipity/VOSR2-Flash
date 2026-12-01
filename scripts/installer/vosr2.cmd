@@ -12,8 +12,9 @@ REM    <InstallDir>\app\app\integrated_app\cli.py   (CLI source, app/app two-lev
 REM    <InstallDir>\app\model\                      (weights from download manager)
 REM
 REM  Keep this file ASCII-only: .cmd is parsed under the active code page.
-REM  Not registered on PATH by design: CLI targets developers / AI agents,
-REM  who can call it by full path (e.g. "%LOCALAPPDATA%\Programs\VOSR2Flash\vosr2.cmd").
+REM  The installer adds the install dir to the current user PATH (AddToUserPath),
+REM  so `vosr2` works in a new terminal; it can also be called by full path
+REM  (e.g. "%LOCALAPPDATA%\Programs\VOSR2Flash\vosr2.cmd").
 REM ============================================================================
 setlocal EnableExtensions
 
