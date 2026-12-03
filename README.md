@@ -73,7 +73,7 @@ VOSR2-Flash 是基于 [VOSR2](https://github.com/cswry/VOSR)（CVPR 2026）开�
 内置便携 Python（引导解释器，不含 torch）与权重下载入口，装完即用，不必自行配置 Python 环境。
 
 到 [Releases](https://github.com/ReSerendipity/VOSR2-Flash/releases) 下载
-`VOSR2Flash-Setup-v<版本>.exe`（单文件安装包，数据卷已内嵌，无需另外下载任何分卷），双击安装即可。
+`VOSR2Lite-Setup-v<版本>.exe`（单文件安装包，数据卷已内嵌，无需另外下载任何分卷），双击安装即可。
 同批发布 `*.exe.sha256` 与 `*.provenance.json`（构建溯源），供校验。
 「检查更新」下载的是**同一个完整安装包**，SHA256 校验后静默覆盖安装；用户数据（历史、
 权重、已装 torch 环境、个人配置）在覆盖安装中全部保留，`/S /RELAUNCH` 装完自动重启即可用上新功能。
@@ -169,7 +169,7 @@ DINOv2 架构已本地 vendored，无需 clone 上游仓库。
 - [docs/USER_AGREEMENT.md](docs/USER_AGREEMENT.md)：使用合规声明。
 - [docs/agent-contract.md](docs/agent-contract.md)：自动化 agent 协作契约。
 - [docs/安装包构建与溯源.md](docs/安装包构建与溯源.md)：主分发物 Setup.exe 的构建、SHA256SUMS 与 provenance 强制校验流程（TD-011）。
-- 官方发布：通过 GitHub Release 分发，最新版见 <https://github.com/ReSerendipity/VOSR2-Flash/releases/latest>。主分发物是单文件安装器 `VOSR2Flash-Setup-v<X.Y.Z>.exe`（数据卷已内嵌，同批发布 `.sha256` 与 `.provenance.json`）；同时提供源码包 `VOSR2-Flash-v<X.Y.Z>.zip` + `SHA256SUMS.txt` + CycloneDX SBOM。**模型权重不随包分发**，请用 `python scripts/download_model.py` 获取。
+- 官方发布：通过 GitHub Release 分发，最新版见 <https://github.com/ReSerendipity/VOSR2-Flash/releases/latest>。主分发物是单文件安装器 `VOSR2Lite-Setup-v<X.Y.Z>.exe`（数据卷已内嵌，同批发布 `.sha256` 与 `.provenance.json`）；同时提供源码包 `VOSR2-Flash-v<X.Y.Z>.zip` + `SHA256SUMS.txt` + CycloneDX SBOM。**模型权重不随包分发**，请用 `python scripts/download_model.py` 获取。
 
 ### 安全、贡献与支持
 
@@ -241,7 +241,7 @@ The official distribution is a **Tauri v2 desktop build**: native window, system
 notifications, single-instance and crash auto-restart, with a bundled portable Python bootstrap
 interpreter (no torch) and an in-app download entry for the runtime and weights.
 
-Download `VOSR2Flash-Setup-v<version>.exe` (a single-file installer with the data volume embedded —
+Download `VOSR2Lite-Setup-v<version>.exe` (a single-file installer with the data volume embedded —
 no separate `.7z.001` volumes to fetch) from
 [Releases](https://github.com/ReSerendipity/VOSR2-Flash/releases), then run it. The same release
 carries `*.exe.sha256` and `*.provenance.json` for verification. "Check for updates" downloads the
@@ -338,7 +338,7 @@ The DINOv2 architecture is vendored locally — no upstream clone needed.
 - [docs/USER_AGREEMENT.md](docs/USER_AGREEMENT.md): usage terms.
 - [docs/agent-contract.md](docs/agent-contract.md): automation-agent collaboration contract.
 - [docs/安装包构建与溯源.md](docs/安装包构建与溯源.md): build and mandatory SHA256SUMS / provenance verification for the Setup.exe distribution artifact (TD-011).
-- Official releases are cut on GitHub Releases: <https://github.com/ReSerendipity/VOSR2-Flash/releases/latest>. The primary artifact is the single-file installer `VOSR2Flash-Setup-v<X.Y.Z>.exe` (data volume embedded, published with `.sha256` and `.provenance.json`); a source bundle is also provided (`VOSR2-Flash-v<X.Y.Z>.zip` + `SHA256SUMS.txt` + CycloneDX SBOM). **Weights are not bundled** — fetch them with `python scripts/download_model.py`.
+- Official releases are cut on GitHub Releases: <https://github.com/ReSerendipity/VOSR2-Flash/releases/latest>. The primary artifact is the single-file installer `VOSR2Lite-Setup-v<X.Y.Z>.exe` (data volume embedded, published with `.sha256` and `.provenance.json`); a source bundle is also provided (`VOSR2-Flash-v<X.Y.Z>.zip` + `SHA256SUMS.txt` + CycloneDX SBOM). **Weights are not bundled** — fetch them with `python scripts/download_model.py`.
 
 ### Security, contributing, support
 

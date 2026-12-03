@@ -84,7 +84,7 @@ pwsh -File scripts\installer\build_setup.ps1 `
 | 文件 | 说明 |
 |---|---|
 | `VOSR2Flash-Data.7z.001` | 瘦包数据卷（根为 `app/`，含 `bootstrap/`），已内嵌进单文件安装器本体 |
-| `VOSR2Lite-Runtime-cu128.zip.001..NNN` | 环境包：`-Mode runtime` 产出；**当前 `install_mode=online`，默认不下载分卷**，仅作离线路径保留 |
+| `VOSR2-Lite-Runtime-cu128.zip.001..NNN` | 环境包：`-Mode runtime` 产出；**当前 `install_mode=archive`，按分卷下载**，online 仅作可选开关 |
 | `downloads_catalog.json` | 环境包清单（随应用分发；`install_mode=online` 时页面直接 pip 在线装，`volumes` 为空是设计结果） |
 | `SHA256SUMS.txt` / `manifest.json` / `upload-list.txt` | 校验清单与元信息 |
 

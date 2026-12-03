@@ -82,7 +82,7 @@ $PayloadAppName = 'app'
 $BootstrapDirName = 'bootstrap'
 $RuntimeDirName = 'runtime'
 # 环境包（torch wheels）产物名与 Release tag
-$RuntimeZipName = 'VOSR2Lite-Runtime-cu128.zip'
+$RuntimeZipName = 'VOSR2-Lite-Runtime-cu128.zip'
 $RuntimeDefaultTag = 'runtime-v1'
 $CatalogFileName = 'downloads_catalog.json'
 
