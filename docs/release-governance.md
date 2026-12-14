@@ -20,6 +20,7 @@
 - **唯一权威版本位**：`pyproject.toml` 顶层 `project.version`（当前 0.4.4；随每次发版同步，以该文件为准）。
 - 必须同步的其它版本位：
   - `version.json` 的 `version` 字段（元数据，当前同为 0.4.4）。
+  - `scripts/installer/setup.nsi` 的 `APP_VERSION`（默认值与 `VIProductVersion` / 安装器文件名 `${APP_VERSION}` 共用，当前 0.4.4）。
   - `CHANGELOG.md` 每个发版小节标题。
 - **漂移判定**：`release.yml` 的「版本一致性校验」步骤钉住 `tag == pyproject.toml == version.json`
   三者一致——漂一处即判红、直接失败。
@@ -52,11 +53,11 @@
 | 产物 | 构建位置 | 标签 / 命名 | 完整性手段 |
 |---|---|---|---|
 | 源码发布包 `VOSR2-Flash-v<X.Y.Z>.zip` | 远端（`release.yml`，`git archive`，仅 tracked 文件） | GitHub Release 资产，不可变（已发布资产不覆盖） | `SHA256SUMS.txt` + CycloneDX SBOM + SLSA build provenance |
-| 桌面安装包 `VOSR2Lite-Setup-v<X.Y.Z>.exe` | `desktop-installer.yml`（Windows runner） | Release 资产；同批 `.sha256` + `.provenance.json` | SHA-256 + provenance（`source.dirty=false`） |
+| 桌面安装包 `VOSR2Flash-Setup-v<X.Y.Z>.exe` | `desktop-installer.yml`（Windows runner） | Release 资产；同批 `.sha256` + `.provenance.json` | SHA-256 + provenance（`source.dirty=false`） |
 
 - **资产清单**：
   - `VOSR2-Flash-v<X.Y.Z>.zip`（tracked 源码；模型权重、`data/`、`outputs/`、`logs/` 不入库也不打包）
-  - `VOSR2Lite-Setup-v<X.Y.Z>.exe` + `.sha256` + `.provenance.json`（当前实际发布资产前缀；产品名仍为 VOSR2-Flash）
+  - `VOSR2Flash-Setup-v<X.Y.Z>.exe` + `.sha256` + `.provenance.json`（当前实际发布资产前缀；产品名仍为 VOSR2-Flash）
   - `SHA256SUMS.txt`（对 zip 计算）
   - `VOSR2-Flash-v<X.Y.Z>-sbom.cdx.json`（CycloneDX，基于 `requirements.txt`）
   - Release 页 SLSA provenance（`actions/attest-build-provenance` 绑定 zip digest）

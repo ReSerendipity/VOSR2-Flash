@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added / Changed / Fixed
+<!-- 发版前在此累积本轮变更；无内容时保留空段 -->
+
 ## [0.4.4] - 2026-11-24
 
 ### Added
@@ -40,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-* **更新路线收敛为单一完整安装包**：官网下载与「检查更新」拿同一个 `VOSR2Lite-Setup-v<版本>.exe`；更新器改为下载 → SHA256 校验 → `/S` 启动 NSIS 覆盖安装 → 用户手动重开。删除代码增量产线（`app-v*.zip` + 原子换载/回滚/PRESERVE 整套）、官方 `tauri-plugin-updater` 死配置（pubkey/endpoint/插件注册）与 tracked 死公钥 `tauri.key.pub`。
+* **更新路线收敛为单一完整安装包**：官网下载与「检查更新」拿同一个 `VOSR2Flash-Setup-v<版本>.exe`；更新器改为下载 → SHA256 校验 → `/S` 启动 NSIS 覆盖安装 → 用户手动重开。删除代码增量产线（`app-v*.zip` + 原子换载/回滚/PRESERVE 整套）、官方 `tauri-plugin-updater` 死配置（pubkey/endpoint/插件注册）与 tracked 死公钥 `tauri.key.pub`。
 * **安装器保留用户配置**：`setup.nsi` 覆盖解压前备份 `config.yaml`、解压后还原，避免 CSRF/Basic Auth 等安全开关被数据卷默认配置冲掉（TTS 样板没有这一步）。
 * **壳版本 1.0.0 → 1.0.1**（三处镜像同步），应用版本 0.3.2 → 0.4.0；`minimum_shell_version` 保持 1.0.0（老壳仍可覆盖安装）。
 * 文档同步：根 README 中英段、`desktop/README.md` 更新契约与 CLI 启动器段、`docs/用户手册.md` §10、ADR-0005。
