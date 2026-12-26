@@ -34,6 +34,9 @@ data/*.db-wal
 data/*.db-journal
 # 运行时库备份（*.bak-<时间戳>）：本地排查用，不入库
 data/*.db.bak-*
+# 许可接受库等运行态 sqlite（不入库）
+data/licenses/
+*.sqlite3
 # 缩略图 / 格式转换缓存（可随时重建）
 data/cache/
 outputs/*
