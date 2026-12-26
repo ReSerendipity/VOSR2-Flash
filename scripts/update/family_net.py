@@ -102,11 +102,13 @@ def detect_system_proxy(env: Mapping[str, str] | None = None) -> str | None:
     try:
         import winreg
 
-        with winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+        winreg_api: Any = winreg
+        with winreg_api.OpenKey(
+            winreg_api.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Internet Settings",
         ) as handle:
-            enabled, _ = winreg.QueryValueEx(handle, "ProxyEnable")
-            server, _ = winreg.QueryValueEx(handle, "ProxyServer")
+            enabled, _ = winreg_api.QueryValueEx(handle, "ProxyEnable")
+            server, _ = winreg_api.QueryValueEx(handle, "ProxyServer")
         if enabled and server:
             return str(server)
     except OSError:
