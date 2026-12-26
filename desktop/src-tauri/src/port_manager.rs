@@ -1,21 +1,8 @@
-use std::net::TcpListener;
-use anyhow::{Result, anyhow};
+use anyhow::{anyhow, Result};
 
-/// 查找一个空闲的 TCP 端口
+/// 统一端口实现来自 `family-core`；本文件只保留 Tauri 层的错误类型转换。
 pub fn find_free_port() -> Result<u16> {
-    for _ in 0..5 {
-        match TcpListener::bind("127.0.0.1:0") {
-            Ok(listener) => {
-                let port = listener.local_addr()?.port();
-                drop(listener);
-                // 短暂等待确保端口真正释放
-                std::thread::sleep(std::time::Duration::from_millis(50));
-                return Ok(port);
-            }
-            Err(_) => continue,
-        }
-    }
-    Err(anyhow!("无法找到空闲端口"))
+    family_core::port::find_free_port().map_err(|error| anyhow!("无法找到空闲端口：{error}"))
 }
 
 #[cfg(test)]
@@ -27,5 +14,6 @@ mod tests {
         let port = find_free_port().unwrap();
         assert!(port > 0);
         assert!(port < 65535);
+        assert!(family_core::port::is_port_free(port));
     }
 }

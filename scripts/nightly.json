@@ -1,0 +1,29 @@
+{
+  "project": "VOSR2-Flash",
+  "weights": [
+    "model/Qwen-Image-vae-2d/diffusion_pytorch_model.safetensors"
+  ],
+  "command": [
+    ".\\.venv\\Scripts\\python.exe",
+    "scripts/smoke_infer.py",
+    "-i",
+    "{input}",
+    "-o",
+    "{outdir}",
+    "--seed",
+    "{seed}"
+  ],
+  "samples": [
+    {
+      "input": "data/uploads/064e49ff0d0c420d_e2e_test.png",
+      "output": "artifacts/nightly/vosr2/064e49ff0d0c420d_e2e_test_x2.png"
+    }
+  ],
+  "repeats": 3,
+  "timeout_sec": 600,
+  "metrics": [
+    "psnr",
+    "ssim"
+  ],
+  "issue_repo": "ReSerendipity/VOSR2-Flash"
+}

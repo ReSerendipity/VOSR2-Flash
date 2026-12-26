@@ -6,6 +6,10 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
 authors = [{ name = "ReSerendipity" }]
+
+[project.scripts]
+vosr2 = "app.integrated_app.cli:main"
+
 dependencies = [
     # RTX 50 系（sm_120）实测口径：torch 2.10.0+cu128；与 requirements.txt 的精确钉版一致。
     "torch==2.10.0",

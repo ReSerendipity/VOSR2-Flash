@@ -351,3 +351,9 @@ The DINOv2 architecture is vendored locally — no upstream clone needed.
 ### License
 
 Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 ReSerendipity.
+
+## 发布与更新（FAM-07/08/09）
+
+- FAM-07：Release 必须提供 `VOSR2Flash-Setup-v<ver>.exe`、`.exe.sha256` 与 `.exe.sha256.sig`（SSH Ed25519，`family-release-2026` / `family-release`）。更新器先验证 `.sha256` 签名再校验安装包；自定义扁平源必须提供 `sha256_sig_url`。缺签名拒绝更新。
+- FAM-08：`family_update.ps1` 助手备份 `app/`、等待安装结果、轮询 `http://127.0.0.1:7871/api/system/health`，失败回滚并重启旧版本；NSIS 失败分支写入结果文件。
+- FAM-09：内置 `family_licensing.py`，提供 `/license` 与 `/api/license/*`；EULA 接受记录持久化。

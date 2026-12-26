@@ -83,7 +83,7 @@ jobs:
           python-version: '3.12'
 
       - name: Setup Rust (stable)
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
@@ -161,6 +161,8 @@ jobs:
 
       - name: Checksums and provenance
         shell: pwsh
+        env:
+          FAMILY_RELEASE_SSH_KEY_B64: ${{ secrets.FAMILY_RELEASE_SSH_KEY_B64 }}
         run: |
           $ver = "${{ steps.target.outputs.version }}"
           $out = 'dist/installer-out'
@@ -202,6 +204,14 @@ jobs:
           $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           [IO.File]::WriteAllText("$exe.sha256", "$sha  $([IO.Path]::GetFileName($exe))`n", (New-Object System.Text.UTF8Encoding($false)))
 
+          # FAM-07：更新器只信任 family-release-2026 的 Ed25519 签名；缺签名直接拒绝发布。
+          if (-not $env:FAMILY_RELEASE_SSH_KEY_B64) { throw '缺少 FAMILY_RELEASE_SSH_KEY_B64，拒绝发布未签名更新' }
+          $key = Join-Path $env:RUNNER_TEMP 'family-release-ssh'
+          [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:FAMILY_RELEASE_SSH_KEY_B64))
+          & ssh-keygen -Y sign -f $key -n family-release "$exe.sha256"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$exe.sha256.sig")) { throw 'SHA256 签名失败' }
+          Remove-Item -LiteralPath $key -Force
+
           $prov = Get-Content -LiteralPath "$exe.provenance.json" -Raw -Encoding utf8 | ConvertFrom-Json
           if ($prov.subject.sha256 -ne $sha) { throw 'provenance subject.sha256 与产物不一致' }
           if ($prov.source.dirty -ne $false) { throw 'provenance 标记 dirty=true，拒绝发布' }
@@ -219,6 +229,7 @@ jobs:
           $assets = @(
             "VOSR2Flash-Setup-v$ver.exe",
             "VOSR2Flash-Setup-v$ver.exe.sha256",
+            "VOSR2Flash-Setup-v$ver.exe.sha256.sig",
             "VOSR2Flash-Setup-v$ver.exe.provenance.json"
           )
 
