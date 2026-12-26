@@ -24,13 +24,16 @@ from loguru import logger
 
 SCHEMA_VERSION = 2
 
+
 # VOS-03：版本化迁移链。每个函数只做 current→current+1 的幂等变更。
 async def _migrate_1_to_2(db: aiosqlite.Connection) -> None:
     cursor = await db.execute("PRAGMA table_info(history)")
     columns = {row[1] for row in await cursor.fetchall()}
     if "updated_at" not in columns:
         await db.execute("ALTER TABLE history ADD COLUMN updated_at TEXT DEFAULT ''")
-    await db.execute("CREATE INDEX IF NOT EXISTS idx_history_status_created ON history(status, created_at)")
+    await db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_history_status_created ON history(status, created_at)"
+    )
 
 
 MIGRATIONS = {1: _migrate_1_to_2}
@@ -171,7 +174,9 @@ class HistoryDB:
             await self._db.close()
             self._db = None
             suffix = f"；备份: {backup_path}" if backup_path else ""
-            raise RuntimeError(f"数据库迁移失败，已阻止启动: {type(exc).__name__}: {exc}{suffix}") from exc
+            raise RuntimeError(
+                f"数据库迁移失败，已阻止启动: {type(exc).__name__}: {exc}{suffix}"
+            ) from exc
         logger.info(f"历史数据库已初始化: {self.db_path} (schema v{SCHEMA_VERSION})")
 
     async def close(self) -> None:
@@ -292,9 +297,7 @@ class HistoryDB:
         if not ids:
             return 0
         placeholders = ", ".join("?" for _ in ids)
-        cursor = await self.db.execute(
-            f"DELETE FROM history WHERE id IN ({placeholders})", ids
-        )
+        cursor = await self.db.execute(f"DELETE FROM history WHERE id IN ({placeholders})", ids)
         await self.db.commit()
         return cursor.rowcount or 0
 

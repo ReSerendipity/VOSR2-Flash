@@ -7,9 +7,10 @@ Windows `ssh-keygen -Y verify -n family-release` 信任根。
 用法（仓库根）::
 
     python scripts/update/family_update_cli.py check --current 0.1.0 --base-url https://mirror.example/family
-    python scripts/update/family_update_cli.py download --version 0.2.0 --asset App-Setup-v0.2.0.exe -o updates
+    python scripts/update/family_update_cli.py download --version 0.2.0 --asset Setup.exe -o updates
     python scripts/update/family_update_cli.py offline-import bundle.zip -o updates
-    python scripts/update/family_update_cli.py apply-delta delta.zip --target C:\\App --target-version 0.2.0
+    python scripts/update/family_update_cli.py apply-delta delta.zip ^
+        --target C:\\App --target-version 0.2.0
     python scripts/update/family_update_cli.py diagnose
 
 退出码：0 成功 / 1 业务失败 / 2 用法错误 / 3 无可用更新源或未就绪。
@@ -24,7 +25,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -46,7 +46,9 @@ EXIT_NOT_READY = 3
 def _config(args: argparse.Namespace) -> family_net.NetworkConfig:
     primary = args.base_url or os.environ.get("FAMILY_UPDATE_BASE_URL", "")
     if not primary:
-        raise family_net.NetworkError("SOURCE_MISSING", "未配置更新源：--base-url 或 FAMILY_UPDATE_BASE_URL")
+        raise family_net.NetworkError(
+            "SOURCE_MISSING", "未配置更新源：--base-url 或 FAMILY_UPDATE_BASE_URL"
+        )
     sources = family_net.resolve_sources(primary, args.mirror or [])
     proxy = "" if args.no_proxy else args.proxy
     return family_net.NetworkConfig(sources=sources, proxy=proxy, timeout=args.timeout)
@@ -74,7 +76,11 @@ def cmd_check(args: argparse.Namespace) -> int:
         "source": source.name,
         "base_url": source.base_url,
     }
-    print(json.dumps(result, ensure_ascii=False, sort_keys=True) if args.json else json.dumps(result, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(result, ensure_ascii=False, sort_keys=True)
+        if args.json
+        else json.dumps(result, ensure_ascii=False, indent=2)
+    )
     return EXIT_OK if not available or not args.fail_on_update else EXIT_FAILURE
 
 
@@ -102,7 +108,9 @@ def _verify_signature(directory: Path, allowed_signers: Path | None) -> str:
     if allowed_signers is None:
         return "not_checked"
     if not allowed_signers.is_file():
-        raise family_net.NetworkError("SIGNER_MISSING", f"allowed_signers 不存在：{allowed_signers}")
+        raise family_net.NetworkError(
+            "SIGNER_MISSING", f"allowed_signers 不存在：{allowed_signers}"
+        )
     with sums.open("rb") as stdin:
         proc = subprocess.run(
             [
@@ -125,7 +133,8 @@ def _verify_signature(directory: Path, allowed_signers: Path | None) -> str:
         )
     if proc.returncode != 0:
         raise family_net.NetworkError(
-            "SIGNATURE_INVALID", f"SHA256SUMS 验签失败：{proc.stderr.strip() or proc.stdout.strip()}"
+            "SIGNATURE_INVALID",
+            f"SHA256SUMS 验签失败：{proc.stderr.strip() or proc.stdout.strip()}",
         )
     return "verified"
 
@@ -159,15 +168,31 @@ def cmd_download(args: argparse.Namespace) -> int:
         )
     signature = _verify_signature(out, Path(args.allowed_signers) if args.allowed_signers else None)
     if args.require_signature and signature != "verified":
-        raise family_net.NetworkError("SIGNATURE_MISSING", "要求验签但未提供可用的 --allowed-signers")
-    result = {"version": args.version, "asset": args.asset, "sha256": actual, "signature": signature, "files": files}
-    print(json.dumps(result, ensure_ascii=False, sort_keys=True) if args.json else json.dumps(result, ensure_ascii=False, indent=2))
+        raise family_net.NetworkError(
+            "SIGNATURE_MISSING", "要求验签但未提供可用的 --allowed-signers"
+        )
+    result = {
+        "version": args.version,
+        "asset": args.asset,
+        "sha256": actual,
+        "signature": signature,
+        "files": files,
+    }
+    print(
+        json.dumps(result, ensure_ascii=False, sort_keys=True)
+        if args.json
+        else json.dumps(result, ensure_ascii=False, indent=2)
+    )
     return EXIT_OK
 
 
 def cmd_offline_import(args: argparse.Namespace) -> int:
     summary = family_net.import_offline_bundle(Path(args.bundle), Path(args.output))
-    print(json.dumps(summary, ensure_ascii=False, sort_keys=True) if args.json else json.dumps(summary, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(summary, ensure_ascii=False, sort_keys=True)
+        if args.json
+        else json.dumps(summary, ensure_ascii=False, indent=2)
+    )
     return EXIT_OK
 
 
@@ -184,11 +209,17 @@ def _read_delta_manifest(archive: zipfile.ZipFile) -> dict[str, Any]:
     try:
         payload = json.loads(archive.read("delta-manifest.json").decode("utf-8"))
     except KeyError as exc:
-        raise family_net.NetworkError("DELTA_MANIFEST_MISSING", "增量包缺少 delta-manifest.json") from exc
+        raise family_net.NetworkError(
+            "DELTA_MANIFEST_MISSING", "增量包缺少 delta-manifest.json"
+        ) from exc
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise family_net.NetworkError("DELTA_MANIFEST_INVALID", f"delta-manifest.json 无法解析：{exc}") from exc
+        raise family_net.NetworkError(
+            "DELTA_MANIFEST_INVALID", f"delta-manifest.json 无法解析：{exc}"
+        ) from exc
     if payload.get("schema") != "family-delta/1":
-        raise family_net.NetworkError("DELTA_MANIFEST_INVALID", "增量包 schema 必须是 family-delta/1")
+        raise family_net.NetworkError(
+            "DELTA_MANIFEST_INVALID", "增量包 schema 必须是 family-delta/1"
+        )
     files = payload.get("files")
     if not isinstance(files, list) or not files:
         raise family_net.NetworkError("DELTA_MANIFEST_INVALID", "增量包 files 不能为空")
@@ -229,10 +260,17 @@ def cmd_apply_delta(args: argparse.Namespace) -> int:
         current_file = target / "version.json"
         if current_file.is_file():
             try:
-                current_version = str(json.loads(current_file.read_text(encoding="utf-8")).get("version") or "")
+                current_version = str(
+                    json.loads(current_file.read_text(encoding="utf-8")).get("version") or ""
+                )
             except (OSError, json.JSONDecodeError):
                 current_version = ""
-        if base_version and current_version and base_version != current_version and not args.allow_base_mismatch:
+        if (
+            base_version
+            and current_version
+            and base_version != current_version
+            and not args.allow_base_mismatch
+        ):
             raise family_net.NetworkError(
                 "DELTA_BASE_MISMATCH",
                 f"增量包基线 {base_version} 与当前版本 {current_version} 不一致",
@@ -245,7 +283,9 @@ def cmd_apply_delta(args: argparse.Namespace) -> int:
             try:
                 data = archive.read(source)
             except KeyError as exc:
-                raise family_net.NetworkError("DELTA_FILE_MISSING", f"增量包缺少文件：{source}") from exc
+                raise family_net.NetworkError(
+                    "DELTA_FILE_MISSING", f"增量包缺少文件：{source}"
+                ) from exc
             expected = str(entry.get("sha256") or "").lower()
             if not expected or _delta_hash(data) != expected:
                 raise family_net.NetworkError("DELTA_HASH_MISMATCH", f"{relative} SHA256 不匹配")
@@ -283,14 +323,22 @@ def cmd_apply_delta(args: argparse.Namespace) -> int:
         "deleted": deleted,
         "backup": str(backup_root),
     }
-    print(json.dumps(result, ensure_ascii=False, sort_keys=True) if args.json else json.dumps(result, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(result, ensure_ascii=False, sort_keys=True)
+        if args.json
+        else json.dumps(result, ensure_ascii=False, indent=2)
+    )
     return EXIT_OK
 
 
 def cmd_diagnose(args: argparse.Namespace) -> int:
     config = _config(args)
     result = family_net.diagnose(config)
-    print(json.dumps(result, ensure_ascii=False, sort_keys=True) if args.json else json.dumps(result, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(result, ensure_ascii=False, sort_keys=True)
+        if args.json
+        else json.dumps(result, ensure_ascii=False, indent=2)
+    )
     return EXIT_OK if any(item.get("ok") for item in result["checks"]) else EXIT_NOT_READY
 
 
@@ -306,7 +354,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_check = sub.add_parser("check", help="检查最新版本")
     p_check.add_argument("--current", required=True, help="当前版本")
-    p_check.add_argument("--fail-on-update", action="store_true", help="有更新时退出码 1（CI 门禁）")
+    p_check.add_argument(
+        "--fail-on-update", action="store_true", help="有更新时退出码 1（CI 门禁）"
+    )
 
     p_dl = sub.add_parser("download", help="下载安装包+清单+签名并校验")
     p_dl.add_argument("--version", required=True)
@@ -319,11 +369,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_off.add_argument("bundle")
     p_off.add_argument("-o", "--output", default="updates")
 
-    p_delta = sub.add_parser("apply-delta", help="应用增量包（family-delta/1，原子写入并备份旧文件）")
+    p_delta = sub.add_parser(
+        "apply-delta", help="应用增量包（family-delta/1，原子写入并备份旧文件）"
+    )
     p_delta.add_argument("delta", help="增量 zip，根目录含 delta-manifest.json")
     p_delta.add_argument("--target", required=True, help="待更新的安装目录")
     p_delta.add_argument("--target-version", required=True, help="增量包声明的目标版本")
-    p_delta.add_argument("--allow-base-mismatch", action="store_true", help="仅供人工排障：跳过基线校验")
+    p_delta.add_argument(
+        "--allow-base-mismatch", action="store_true", help="仅供人工排障：跳过基线校验"
+    )
 
     sub.add_parser("diagnose", help="逐源诊断，输出可读错误码")
     return parser
@@ -398,9 +452,15 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
         else:
             print(f"ERROR [{exc.code}] {exc}", file=sys.stderr)
-        return EXIT_NOT_READY if exc.code in {"SOURCE_MISSING", "ALL_SOURCES_FAILED"} else EXIT_FAILURE
+        return (
+            EXIT_NOT_READY if exc.code in {"SOURCE_MISSING", "ALL_SOURCES_FAILED"} else EXIT_FAILURE
+        )
     except Exception as exc:  # noqa: BLE001 - CLI 顶层统一收口
-        payload = {"ok": False, "error_code": "RUNTIME_ERROR", "error": f"{type(exc).__name__}: {exc}"}
+        payload = {
+            "ok": False,
+            "error_code": "RUNTIME_ERROR",
+            "error": f"{type(exc).__name__}: {exc}",
+        }
         if args.json:
             print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
         else:

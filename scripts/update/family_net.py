@@ -23,7 +23,14 @@ from pathlib import Path
 from typing import Any, Iterable
 
 DEFAULT_TIMEOUT = 20.0
-PROXY_ENV_KEYS = ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy")
+PROXY_ENV_KEYS = (
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+)
 
 
 class NetworkError(RuntimeError):
@@ -71,11 +78,15 @@ def resolve_sources(
             continue
         parsed = urllib.parse.urlparse(raw)
         if parsed.scheme not in ("http", "https", "file"):
-            raise NetworkError("SOURCE_INVALID", f"不支持的更新源协议：{parsed.scheme or raw}", url=raw)
+            raise NetworkError(
+                "SOURCE_INVALID", f"不支持的更新源协议：{parsed.scheme or raw}", url=raw
+            )
         seen.add(raw)
         sources.append(UpdateSource("primary" if index == 0 else f"mirror-{index}", raw))
     if not sources:
-        raise NetworkError("SOURCE_MISSING", "未配置更新源，请设置 FAMILY_UPDATE_BASE_URL 或传入 primary")
+        raise NetworkError(
+            "SOURCE_MISSING", "未配置更新源，请设置 FAMILY_UPDATE_BASE_URL 或传入 primary"
+        )
     return sources
 
 
@@ -90,7 +101,9 @@ def detect_system_proxy(env: dict[str, str] | None = None) -> str | None:
     try:
         import winreg
 
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Internet Settings") as key:
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+        ) as key:
             enabled, _ = winreg.QueryValueEx(key, "ProxyEnable")
             server, _ = winreg.QueryValueEx(key, "ProxyServer")
         if enabled and server:
@@ -141,9 +154,13 @@ def fetch_json(config: NetworkConfig, relative_path: str) -> tuple[dict[str, Any
     try:
         data = json.loads(payload.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise NetworkError("JSON_INVALID", f"更新源返回非法 JSON：{relative_path}", url=source.base_url) from exc
+        raise NetworkError(
+            "JSON_INVALID", f"更新源返回非法 JSON：{relative_path}", url=source.base_url
+        ) from exc
     if not isinstance(data, dict):
-        raise NetworkError("JSON_INVALID", f"更新源 JSON 不是对象：{relative_path}", url=source.base_url)
+        raise NetworkError(
+            "JSON_INVALID", f"更新源 JSON 不是对象：{relative_path}", url=source.base_url
+        )
     return data, source
 
 
@@ -208,7 +225,11 @@ def diagnose(config: NetworkConfig) -> dict[str, Any]:
     for source in config.sources:
         entry: dict[str, Any] = {"name": source.name, "url": source.base_url, "ok": False}
         try:
-            with _open(f"{source.base_url}/version.json", proxy=config.proxy, timeout=min(config.timeout, 5.0)) as response:
+            with _open(
+                f"{source.base_url}/version.json",
+                proxy=config.proxy,
+                timeout=min(config.timeout, 5.0),
+            ) as response:
                 entry["status"] = getattr(response, "status", 200)
                 entry["ok"] = 200 <= int(entry["status"]) < 400
         except NetworkError as exc:

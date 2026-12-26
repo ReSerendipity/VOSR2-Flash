@@ -9,6 +9,7 @@
 
 退出码：0 无漂移；1 有漂移；2 参数/IO 错误。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -186,7 +187,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"读取失败：{exc}", file=sys.stderr)
         return 2
     if args.json:
-        print(json.dumps({"root": str(root), "findings": [asdict(f) for f in findings]}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {"root": str(root), "findings": [asdict(f) for f in findings]},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
     else:
         for finding in findings:
             print(f"{finding.file}:{finding.line}: [{finding.rule}] {finding.message}")

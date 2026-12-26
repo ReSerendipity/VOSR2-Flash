@@ -1,4 +1,5 @@
 """FAM-14: minimal healthz payload shared by the local services."""
+
 from __future__ import annotations
 
 import json
@@ -21,7 +22,11 @@ def _gpu() -> dict:
         return {"available": False, "reason": "nvidia-smi-not-found"}
     try:
         result = subprocess.run(
-            [executable, "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"],
+            [
+                executable,
+                "--query-gpu=name,memory.total,memory.free",
+                "--format=csv,noheader,nounits",
+            ],
             capture_output=True,
             text=True,
             timeout=2,
@@ -37,7 +42,9 @@ def _gpu() -> dict:
         if len(parts) != 3:
             continue
         try:
-            devices.append({"name": parts[0], "total_mib": int(parts[1]), "free_mib": int(parts[2])})
+            devices.append(
+                {"name": parts[0], "total_mib": int(parts[1]), "free_mib": int(parts[2])}
+            )
         except ValueError:
             continue
     return {"available": bool(devices), "devices": devices}
@@ -89,7 +96,9 @@ def install_healthz(
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict:
         state = model_state() if callable(model_state) else model_state
-        return collect_health(service, version, disk_path=disk_path, model_state=state, probe_gpu=probe_gpu)
+        return collect_health(
+            service, version, disk_path=disk_path, model_state=state, probe_gpu=probe_gpu
+        )
 
 
 def log_task_event(event: str, **fields) -> None:

@@ -90,8 +90,8 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.responses import Response  # noqa: E402
 
 from app.integrated_app.config import load_config  # noqa: E402
-from app.integrated_app.family_health import install_healthz  # noqa: E402
 from app.integrated_app.event_bus import event_bus  # noqa: E402
+from app.integrated_app.family_health import install_healthz  # noqa: E402
 from app.integrated_app.history_db import HistoryDB  # noqa: E402
 from app.integrated_app.i18n import init_i18n  # noqa: E402
 from app.integrated_app.middleware.basic_auth import (  # noqa: E402
@@ -191,7 +191,9 @@ async def lifespan(app: FastAPI):
     port = config.get("server", {}).get("port", 7871)
     # 仅真实启动时打开浏览器；pytest 的 TestClient 每次进 lifespan 都会走到这里，
     # 不能让它反复拉起 127.0.0.1 标签页。
-    if config.get("server", {}).get("auto_open_browser", True) and not os.environ.get("PYTEST_CURRENT_TEST"):
+    if config.get("server", {}).get("auto_open_browser", True) and not os.environ.get(
+        "PYTEST_CURRENT_TEST"
+    ):
         asyncio.get_running_loop().call_later(1.5, lambda: webbrowser.open(f"http://{host}:{port}"))
 
     logger.info(f"VOSR2-Flash 已启动: http://{host}:{port}")
@@ -235,7 +237,9 @@ def create_app(config: dict | None = None) -> FastAPI:
         redoc_url="/redoc" if enable_docs else None,
         openapi_url="/openapi.json" if enable_docs else None,
     )
-    install_healthz(app, "VOSR2-Flash", str(get_app_version()), model_state="see /api/system/health")
+    install_healthz(
+        app, "VOSR2-Flash", str(get_app_version()), model_state="see /api/system/health"
+    )
 
     # CORS（环境变量优先于 config.yaml）
     allowed_origins = config.get("server", {}).get(

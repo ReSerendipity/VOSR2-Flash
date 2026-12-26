@@ -23,9 +23,7 @@ def test_progress_callback_coalesces_db_writes(monkeypatch):
 
     async def run():
         monkeypatch.setattr(upload_mod.common, "update_task_state", fake_update)
-        cb = upload_mod._ProgressCoalescer(
-            "task-1", object(), loop=asyncio.get_running_loop()
-        )
+        cb = upload_mod._ProgressCoalescer("task-1", object(), loop=asyncio.get_running_loop())
         for index in range(100):
             cb("sample", index / 100, f"tile {index}")
         await cb.flush_final()
@@ -95,7 +93,8 @@ def _create_v1_db(path: Path) -> None:
                 created_at TEXT NOT NULL,
                 finished_at TEXT DEFAULT NULL
             );
-            INSERT INTO history (input_file, status, created_at) VALUES ('/tmp/a.png', 'completed', '2026-01-01 00:00:00');
+            INSERT INTO history (input_file, status, created_at)
+            VALUES ('/tmp/a.png', 'completed', '2026-01-01 00:00:00');
             PRAGMA user_version=1;
             """
         )

@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from typing import Any
 
 # 脚本直跑无包上下文时兜底：把项目根注入 sys.path。
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -166,12 +167,16 @@ def _run_restore(args: argparse.Namespace, as_json: bool) -> int:
     if getattr(args, "async_mode", False):
         if not args.server_url:
             return emit(
-                Result.failure("--async 需要 --server-url（常驻服务）", "USAGE_ERROR", command="restore"),
+                Result.failure(
+                    "--async 需要 --server-url（常驻服务）", "USAGE_ERROR", command="restore"
+                ),
                 as_json,
             )
         if args.batch:
             return emit(
-                Result.failure("--async 只支持单文件；批量请逐个提交", "USAGE_ERROR", command="restore"),
+                Result.failure(
+                    "--async 只支持单文件；批量请逐个提交", "USAGE_ERROR", command="restore"
+                ),
                 as_json,
             )
         from app.integrated_app.cli_remote import submit_restore
@@ -292,7 +297,12 @@ def _run_jobs(args: argparse.Namespace, as_json: bool) -> int:
                 base,
                 "GET",
                 "/api/system/history",
-                params={"page": args.page, "page_size": args.page_size, "status": args.status, "q": args.q},
+                params={
+                    "page": args.page,
+                    "page_size": args.page_size,
+                    "status": args.status,
+                    "q": args.q,
+                },
             )
         elif args.action == "show":
             key = str(args.task_id)
@@ -303,7 +313,9 @@ def _run_jobs(args: argparse.Namespace, as_json: bool) -> int:
             except Exception:  # noqa: BLE001 - 历史记录不一定是运行中任务
                 progress = {}
             if record is None and not progress:
-                return emit(Result.failure(f"未找到任务 {key}", "NOT_FOUND", command=command), as_json)
+                return emit(
+                    Result.failure(f"未找到任务 {key}", "NOT_FOUND", command=command), as_json
+                )
             data = {"record": record, "runtime": progress}
         else:  # cancel
             data = api_request(base, "POST", f"/api/restore/{args.task_id}/cancel")

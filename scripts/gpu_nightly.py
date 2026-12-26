@@ -10,7 +10,8 @@
 {
   "project": "DocScan-Swift",
   "weights": ["models/xxx/model.safetensors"],
-  "command": ["python", "scripts/infer.py", "--input", "{input}", "--output", "{output}", "--seed", "{seed}"],
+  "command": ["python", "scripts/infer.py", "--input", "{input}",
+              "--output", "{output}", "--seed", "{seed}"],
   "samples": [{"input": "samples/a.png", "output": "out/a.png", "reference": "samples/a.ref.png"}],
   "repeats": 3,
   "timeout_sec": 600,
@@ -21,14 +22,13 @@
 状态：READY / BLOCKED-GPU（缺权重）/ BLOCKED-CONFIG（命令或样本为空）。
 `--run` 只执行配置里的真实命令；没有权重时明确标 BLOCKED-GPU，不伪造结果。
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import math
-import os
 import shutil
-import statistics
 import subprocess
 import sys
 import threading
@@ -73,7 +73,9 @@ def _cuda_info() -> tuple[bool, str]:
     try:
         if not torch.cuda.is_available():
             return False, "CUDA 不可用"
-        return True, f"{torch.cuda.get_device_name(0)} / {torch.cuda.get_device_properties(0).total_memory // (1024**3)} GiB"
+        device_name = torch.cuda.get_device_name(0)
+        memory_gib = torch.cuda.get_device_properties(0).total_memory // (1024**3)
+        return True, f"{device_name} / {memory_gib} GiB"
     except Exception as exc:  # noqa: BLE001
         return False, f"CUDA 探测失败：{exc}"
 
@@ -87,7 +89,15 @@ def check(config_path: Path, root: Path) -> CheckResult:
     missing = _missing_weights(root, weights)
     cuda_ok, cuda_text = _cuda_info()
     if missing:
-        return CheckResult(project, STATUS_BLOCKED_GPU, "缺少权重：" + ", ".join(missing[:5]), missing, command, len(samples), cuda_text)
+        return CheckResult(
+            project,
+            STATUS_BLOCKED_GPU,
+            "缺少权重：" + ", ".join(missing[:5]),
+            missing,
+            command,
+            len(samples),
+            cuda_text,
+        )
     if not command or not samples:
         return CheckResult(
             project,
@@ -99,7 +109,9 @@ def check(config_path: Path, root: Path) -> CheckResult:
             cuda_text,
         )
     note = "" if cuda_ok else "（未检测到 CUDA，按配置执行）"
-    return CheckResult(project, STATUS_READY, "权重、命令与样本齐备" + note, [], command, len(samples), cuda_text)
+    return CheckResult(
+        project, STATUS_READY, "权重、命令与样本齐备" + note, [], command, len(samples), cuda_text
+    )
 
 
 class PeakVram:
@@ -129,7 +141,11 @@ class PeakVram:
                     check=False,
                 )
                 if out.returncode == 0 and out.stdout.strip():
-                    value = max(int(line.strip()) for line in out.stdout.splitlines() if line.strip().isdigit())
+                    value = max(
+                        int(line.strip())
+                        for line in out.stdout.splitlines()
+                        if line.strip().isdigit()
+                    )
                     self.peak_mb = value if self.peak_mb is None else max(self.peak_mb, value)
             except (OSError, ValueError, subprocess.SubprocessError):
                 pass
@@ -164,7 +180,11 @@ def image_metrics(reference: Path, output: Path) -> dict:
     if ref is None or out is None:
         return {"psnr": None, "ssim": None, "metric_error": ref_error or out_error}
     if ref.shape != out.shape:
-        return {"psnr": None, "ssim": None, "metric_error": f"尺寸不一致：{ref.shape} vs {out.shape}"}
+        return {
+            "psnr": None,
+            "ssim": None,
+            "metric_error": f"尺寸不一致：{ref.shape} vs {out.shape}",
+        }
     import numpy as np  # type: ignore
 
     mse = float(np.mean((ref - out) ** 2))
@@ -192,13 +212,27 @@ def _render_command(command: list[str], sample: dict, seed: int) -> list[str]:
     ]
 
 
-def _write_issue(out_dir: Path, project: str, reason: str, repo: str | None, open_issue: bool) -> Path:
+def _write_issue(
+    out_dir: Path, project: str, reason: str, repo: str | None, open_issue: bool
+) -> Path:
     issue = out_dir / "issue.md"
-    body = f"# {project} GPU 夜跑失败\n\n- 时间：{_now()}\n- 原因：{reason}\n- 证据目录：`{out_dir}`\n"
+    body = (
+        f"# {project} GPU 夜跑失败\n\n- 时间：{_now()}\n- 原因：{reason}\n- 证据目录：`{out_dir}`\n"
+    )
     issue.write_text(body, encoding="utf-8")
     if open_issue and repo and shutil.which("gh"):
         subprocess.run(
-            ["gh", "issue", "create", "--repo", repo, "--title", f"[nightly] {project} GPU 夜跑失败", "--body-file", str(issue)],
+            [
+                "gh",
+                "issue",
+                "create",
+                "--repo",
+                repo,
+                "--title",
+                f"[nightly] {project} GPU 夜跑失败",
+                "--body-file",
+                str(issue),
+            ],
             check=False,
         )
     return issue
@@ -209,7 +243,9 @@ def run(config_path: Path, root: Path, out_dir: Path, open_issue: bool) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     if result.status != STATUS_READY:
         report = {"generated_at": _now(), "check": asdict(result), "runs": []}
-        (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        (out_dir / "report.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         print(f"{result.project}: {result.status} — {result.reason}")
         return 0
 
@@ -229,7 +265,14 @@ def run(config_path: Path, root: Path, out_dir: Path, open_issue: bool) -> int:
             started = time.perf_counter()
             with PeakVram() as vram:
                 try:
-                    proc = subprocess.run(rendered, cwd=root, capture_output=True, text=True, timeout=timeout, check=False)
+                    proc = subprocess.run(
+                        rendered,
+                        cwd=root,
+                        capture_output=True,
+                        text=True,
+                        timeout=timeout,
+                        check=False,
+                    )
                     code = proc.returncode
                     stdout, stderr = proc.stdout[-4000:], proc.stderr[-4000:]
                 except subprocess.TimeoutExpired as exc:
@@ -246,7 +289,11 @@ def run(config_path: Path, root: Path, out_dir: Path, open_issue: bool) -> int:
                 ref = sample.get("reference")
                 if ref:
                     metrics = image_metrics(root / str(ref), output)
-                    metrics = {key: value for key, value in metrics.items() if key in metrics_wanted or key == "metric_error"}
+                    metrics = {
+                        key: value
+                        for key, value in metrics.items()
+                        if key in metrics_wanted or key == "metric_error"
+                    }
             else:
                 failures.append(f"{sample.get('input')} 第 {repeat + 1} 次失败（exit={code}）")
             run_record = {
@@ -262,11 +309,21 @@ def run(config_path: Path, root: Path, out_dir: Path, open_issue: bool) -> int:
             }
             runs.append(run_record)
             if code != 0:
-                evidence = out_dir / "evidence" / f"{Path(str(sample.get('input', 'sample'))).stem}-{repeat + 1}"
+                evidence = (
+                    out_dir
+                    / "evidence"
+                    / f"{Path(str(sample.get('input', 'sample'))).stem}-{repeat + 1}"
+                )
                 evidence.mkdir(parents=True, exist_ok=True)
                 (evidence / "stdout.txt").write_text(stdout, encoding="utf-8")
                 (evidence / "stderr.txt").write_text(stderr, encoding="utf-8")
-                _write_issue(out_dir, result.project, f"{sample.get('input')} exit={code}", config.get("issue_repo"), open_issue)
+                _write_issue(
+                    out_dir,
+                    result.project,
+                    f"{sample.get('input')} exit={code}",
+                    config.get("issue_repo"),
+                    open_issue,
+                )
 
     latencies = [item["elapsed_ms"] for item in runs]
     summary = {
@@ -276,8 +333,16 @@ def run(config_path: Path, root: Path, out_dir: Path, open_issue: bool) -> int:
         "p95_ms": _percentile(latencies, 95),
         "peak_vram_mb": max((item["peak_vram_mb"] or 0 for item in runs), default=0) or None,
     }
-    report = {"generated_at": _now(), "check": asdict(result), "summary": summary, "failures": failures, "runs": runs}
-    (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    report = {
+        "generated_at": _now(),
+        "check": asdict(result),
+        "summary": summary,
+        "failures": failures,
+        "runs": runs,
+    }
+    (out_dir / "report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     print(json.dumps({"project": result.project, **summary}, ensure_ascii=False))
     return 1 if failures else 0
 

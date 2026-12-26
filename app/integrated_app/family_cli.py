@@ -36,7 +36,7 @@ EXIT_CODES = {
     "3": "未就绪（模型/依赖/端口）",
 }
 
-_DISK_MIN_FREE = 1024 ** 3  # 1 GiB
+_DISK_MIN_FREE = 1024**3  # 1 GiB
 
 
 # ---------------------------------------------------------------------------
@@ -146,7 +146,9 @@ def render_help_text(payload: dict[str, Any], max_depth: int = 4, _depth: int = 
     """把 help_payload 渲染为缩进命令树。"""
     indent = "  " * _depth
     label = payload.get("name") or payload.get("prog") or "cli"
-    lines = [f"{indent}{label}" + (f" — {payload['description']}" if payload.get("description") else "")]
+    lines = [
+        f"{indent}{label}" + (f" — {payload['description']}" if payload.get("description") else "")
+    ]
     if payload.get("options"):
         lines.extend(_render_options(payload["options"], indent + "  "))
     if _depth >= max_depth and payload.get("commands"):
@@ -157,11 +159,17 @@ def render_help_text(payload: dict[str, Any], max_depth: int = 4, _depth: int = 
     return "\n".join(lines)
 
 
-def _find_subparser(parser: argparse.ArgumentParser, path: list[str]) -> argparse.ArgumentParser | None:
+def _find_subparser(
+    parser: argparse.ArgumentParser, path: list[str]
+) -> argparse.ArgumentParser | None:
     current = parser
     for token in path:
         subparsers = next(
-            (action for action in current._actions if isinstance(action, argparse._SubParsersAction)),
+            (
+                action
+                for action in current._actions
+                if isinstance(action, argparse._SubParsersAction)
+            ),
             None,
         )
         if subparsers is None or token not in subparsers.choices:
@@ -260,7 +268,7 @@ def doctor_report(
     try:
         free = shutil.disk_usage(str(target_dir)).free
         status = "ok" if free >= _DISK_MIN_FREE else "warn"
-        _check(checks, "disk_free", status, f"{free / 1024 ** 3:.1f} GiB 可用", required=False)
+        _check(checks, "disk_free", status, f"{free / 1024**3:.1f} GiB 可用", required=False)
     except OSError as exc:
         _check(checks, "disk_free", "warn", f"无法读取磁盘信息：{exc}", required=False)
 
@@ -286,7 +294,10 @@ def doctor_report(
         checks,
         "update_sources",
         "ok" if (base_url or mirrors) else "skipped",
-        f"base={'set' if base_url else '未设置'} mirrors={len([m for m in mirrors.split(';') if m.strip()])}",
+        (
+            f"base={'set' if base_url else '未设置'} "
+            f"mirrors={len([m for m in mirrors.split(';') if m.strip()])}"
+        ),
         required=False,
     )
 
@@ -315,7 +326,9 @@ def doctor_report(
 def render_doctor_text(report: dict[str, Any]) -> str:
     lines = [f"{report['prog']} doctor: {report['status']} (v{report.get('version') or 'dev'})"]
     for item in report["checks"]:
-        mark = {"ok": "[OK]", "warn": "[WARN]", "fail": "[FAIL]", "skipped": "[SKIP]"}[item["status"]]
+        mark = {"ok": "[OK]", "warn": "[WARN]", "fail": "[FAIL]", "skipped": "[SKIP]"}[
+            item["status"]
+        ]
         lines.append(f"  {mark} {item['id']}: {item['detail']}")
     return "\n".join(lines)
 
@@ -345,7 +358,15 @@ def handle_meta_command(
             if target is None:
                 message = f"未知命令：{' '.join(args)}"
                 if as_json:
-                    print(json.dumps({"success": False, "error": {"code": "USAGE_ERROR", "message": message}}, ensure_ascii=False))
+                    print(
+                        json.dumps(
+                            {
+                                "success": False,
+                                "error": {"code": "USAGE_ERROR", "message": message},
+                            },
+                            ensure_ascii=False,
+                        )
+                    )
                 else:
                     print(f"ERROR: {message}", file=sys.stderr)
                 return EXIT_USAGE
@@ -358,7 +379,9 @@ def handle_meta_command(
             print(render_help_text(payload))
         return EXIT_OK
 
-    report = doctor_report(prog=prog or parser.prog, version_path=version_path, data_dir=data_dir, port=port)
+    report = doctor_report(
+        prog=prog or parser.prog, version_path=version_path, data_dir=data_dir, port=port
+    )
     if as_json:
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
     else:

@@ -4,6 +4,7 @@
 package, Tauri shell, NSIS installer and release tag so a release cannot drift
 between the tag, app, shell and installer.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -103,7 +104,9 @@ def check_repository(root: Path | str, *, tag: str | None = None) -> VersionChec
         check.sources[source] = actual
         if actual != expected:
             check.errors.append(
-                VersionError("VERSION_DRIFT", f"{source}={actual} 与 version.json {expected} 不一致", source)
+                VersionError(
+                    "VERSION_DRIFT", f"{source}={actual} 与 version.json {expected} 不一致", source
+                )
             )
 
     pyproject = _read(repo / "pyproject.toml")
@@ -116,10 +119,16 @@ def check_repository(root: Path | str, *, tag: str | None = None) -> VersionChec
     ):
         text = _read(candidate)
         if text is not None:
-            compare(candidate.relative_to(repo).as_posix(), _first(INIT_VERSION_RE, text), python_version)
+            compare(
+                candidate.relative_to(repo).as_posix(),
+                _first(INIT_VERSION_RE, text),
+                python_version,
+            )
             break
     settings = repo / "triposr_lite" / "settings.py"
-    compare("triposr_lite/settings.py", _first(SETTINGS_VERSION_RE, _read(settings)), python_version)
+    compare(
+        "triposr_lite/settings.py", _first(SETTINGS_VERSION_RE, _read(settings)), python_version
+    )
 
     tauri_path = repo / "desktop" / "src-tauri" / "tauri.conf.json"
     if tauri_path.is_file():
@@ -127,10 +136,14 @@ def check_repository(root: Path | str, *, tag: str | None = None) -> VersionChec
             tauri = json.loads(tauri_path.read_text(encoding="utf-8"))
             compare("desktop/src-tauri/tauri.conf.json", str(tauri.get("version")), shell_version)
         except (json.JSONDecodeError, OSError) as exc:
-            check.errors.append(VersionError("VERSION_PARSE", f"tauri.conf.json 解析失败：{exc}", "tauri"))
+            check.errors.append(
+                VersionError("VERSION_PARSE", f"tauri.conf.json 解析失败：{exc}", "tauri")
+            )
 
     nsis_path = repo / "scripts" / "installer" / "setup.nsi"
-    compare("scripts/installer/setup.nsi", _first(NSIS_VERSION_RE, _read(nsis_path)), installer_version)
+    compare(
+        "scripts/installer/setup.nsi", _first(NSIS_VERSION_RE, _read(nsis_path)), installer_version
+    )
 
     cargo_path = repo / "desktop" / "src-tauri" / "Cargo.toml"
     compare("desktop/src-tauri/Cargo.toml", _first(PY_VERSION_RE, _read(cargo_path)), shell_version)
@@ -141,14 +154,18 @@ def check_repository(root: Path | str, *, tag: str | None = None) -> VersionChec
             package = json.loads(package_path.read_text(encoding="utf-8"))
             compare("desktop/package.json", str(package.get("version")), shell_version)
         except (json.JSONDecodeError, OSError) as exc:
-            check.errors.append(VersionError("VERSION_PARSE", f"package.json 解析失败：{exc}", "package"))
+            check.errors.append(
+                VersionError("VERSION_PARSE", f"package.json 解析失败：{exc}", "package")
+            )
 
     minimum = data.get("minimum_shell_version")
     if minimum:
         shell_sem = _semver(str(shell_version))
         min_sem = _semver(str(minimum))
         if not shell_sem or not min_sem:
-            check.errors.append(VersionError("VERSION_FORMAT", "shell 或 minimum_shell_version 不是语义化版本"))
+            check.errors.append(
+                VersionError("VERSION_FORMAT", "shell 或 minimum_shell_version 不是语义化版本")
+            )
         elif shell_sem < min_sem:
             check.errors.append(
                 VersionError(
@@ -161,7 +178,9 @@ def check_repository(root: Path | str, *, tag: str | None = None) -> VersionChec
     if tag:
         expected_tag = tag[1:] if tag.startswith("v") else tag
         if expected_tag != version:
-            check.errors.append(VersionError("TAG_DRIFT", f"tag {tag} 与 version.json {version} 不一致", "tag"))
+            check.errors.append(
+                VersionError("TAG_DRIFT", f"tag {tag} 与 version.json {version} 不一致", "tag")
+            )
 
     check.ok = not check.errors
     return check

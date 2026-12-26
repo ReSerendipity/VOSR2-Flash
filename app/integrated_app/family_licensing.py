@@ -74,10 +74,19 @@ class LicenseStore:
     def accept(self, product: dict[str, Any], user: str = "local") -> Acceptance:
         with self._connect() as conn:
             cursor = conn.execute(
-                "INSERT INTO acceptances(product, license_version, eula_version, matrix_hash, user) VALUES (?,?,?,?,?)",
-                (product["id"], product["license_version"], product["eula_version"], matrix_hash(product), user),
+                "INSERT INTO acceptances(product, license_version, eula_version, "
+                "matrix_hash, user) VALUES (?,?,?,?,?)",
+                (
+                    product["id"],
+                    product["license_version"],
+                    product["eula_version"],
+                    matrix_hash(product),
+                    user,
+                ),
             )
-            row = conn.execute("SELECT * FROM acceptances WHERE id=?", (cursor.lastrowid,)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM acceptances WHERE id=?", (cursor.lastrowid,)
+            ).fetchone()
         return Acceptance(**{k: row[k] for k in row.keys() if k != "id"})
 
     def history(self, product: str) -> list[Acceptance]:
@@ -89,7 +98,9 @@ class LicenseStore:
 
 
 def load_product(repo_root: Path) -> tuple[dict[str, Any], str]:
-    payload = json.loads((repo_root / "LICENSES" / "model-licenses.json").read_text(encoding="utf-8"))
+    payload = json.loads(
+        (repo_root / "LICENSES" / "model-licenses.json").read_text(encoding="utf-8")
+    )
     return payload["product"], payload["matrix_version"]
 
 

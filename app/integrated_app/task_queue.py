@@ -30,7 +30,13 @@ MAX_WORKER_RESTARTS = 3
 class TaskQueue:
     STOP_TIMEOUT_S = 10.0
 
-    def __init__(self, *, maxsize: int = 100, task_timeout_seconds: int = 86400, stop_timeout_seconds: float | None = None):
+    def __init__(
+        self,
+        *,
+        maxsize: int = 100,
+        task_timeout_seconds: int = 86400,
+        stop_timeout_seconds: float | None = None,
+    ):
         self._queue: asyncio.Queue[QueueItem | None] = asyncio.Queue(maxsize=max(0, maxsize))
         self._cancelled_ids: set[str] = set()
         self._reserved_ids: set[str] = set()
@@ -87,7 +93,8 @@ class TaskQueue:
                     await asyncio.wait_for(asyncio.shield(worker), timeout=self._stop_timeout)
                 except asyncio.TimeoutError:
                     logger.warning(
-                        f"任务队列关闭超过 {self._stop_timeout}s，强制取消 worker（当前任务 {current}）"
+                        f"任务队列关闭超过 {self._stop_timeout}s，强制取消 worker"
+                        f"（当前任务 {current}）"
                     )
                     worker.cancel()
                     with contextlib.suppress(asyncio.CancelledError, Exception):
