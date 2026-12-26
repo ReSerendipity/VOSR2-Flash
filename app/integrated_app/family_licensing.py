@@ -34,8 +34,7 @@ class LicenseStore:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.db_path = self.data_dir / "license_acceptances.sqlite3"
         with self._connect() as conn:
-            conn.execute(
-                """
+            conn.execute("""
                 CREATE TABLE IF NOT EXISTS acceptances (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     product TEXT NOT NULL,
@@ -45,8 +44,7 @@ class LicenseStore:
                     user TEXT NOT NULL,
                     accepted_at TEXT NOT NULL DEFAULT (datetime('now'))
                 )
-                """
-            )
+                """)
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)

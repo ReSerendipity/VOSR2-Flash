@@ -36,6 +36,7 @@ import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 STATUS_READY = "READY"
 STATUS_BLOCKED_GPU = "BLOCKED-GPU"
@@ -242,7 +243,11 @@ def run(config_path: Path, root: Path, out_dir: Path, open_issue: bool) -> int:
     result = check(config_path, root)
     out_dir.mkdir(parents=True, exist_ok=True)
     if result.status != STATUS_READY:
-        report = {"generated_at": _now(), "check": asdict(result), "runs": []}
+        report: dict[str, Any] = {
+            "generated_at": _now(),
+            "check": asdict(result),
+            "runs": [],
+        }
         (out_dir / "report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )

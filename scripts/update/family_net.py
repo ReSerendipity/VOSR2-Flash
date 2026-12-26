@@ -18,9 +18,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 DEFAULT_TIMEOUT = 20.0
 PROXY_ENV_KEYS = (
@@ -64,12 +65,12 @@ def resolve_sources(
     primary: str | None = None,
     mirrors: Iterable[str] | None = None,
     *,
-    env: dict[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> list[UpdateSource]:
     """解析主源与镜像，顺序固定为主源在前、镜像按配置顺序。"""
-    env = os.environ if env is None else env
-    primary = (primary or env.get("FAMILY_UPDATE_BASE_URL") or "").strip()
-    mirror_values = list(mirrors or []) + _split_env(env.get("FAMILY_UPDATE_MIRRORS"))
+    source_env: Mapping[str, str] = os.environ if env is None else env
+    primary = (primary or source_env.get("FAMILY_UPDATE_BASE_URL") or "").strip()
+    mirror_values = list(mirrors or []) + _split_env(source_env.get("FAMILY_UPDATE_MIRRORS"))
     sources: list[UpdateSource] = []
     seen: set[str] = set()
     for index, raw in enumerate([primary, *mirror_values]):
@@ -90,10 +91,10 @@ def resolve_sources(
     return sources
 
 
-def detect_system_proxy(env: dict[str, str] | None = None) -> str | None:
-    env = os.environ if env is None else env
-    for key in PROXY_ENV_KEYS:
-        value = (env.get(key) or "").strip()
+def detect_system_proxy(env: Mapping[str, str] | None = None) -> str | None:
+    source_env: Mapping[str, str] = os.environ if env is None else env
+    for env_key in PROXY_ENV_KEYS:
+        value = (source_env.get(env_key) or "").strip()
         if value:
             return value
     if os.name != "nt":
@@ -103,9 +104,9 @@ def detect_system_proxy(env: dict[str, str] | None = None) -> str | None:
 
         with winreg.OpenKey(
             winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
-        ) as key:
-            enabled, _ = winreg.QueryValueEx(key, "ProxyEnable")
-            server, _ = winreg.QueryValueEx(key, "ProxyServer")
+        ) as handle:
+            enabled, _ = winreg.QueryValueEx(handle, "ProxyEnable")
+            server, _ = winreg.QueryValueEx(handle, "ProxyServer")
         if enabled and server:
             return str(server)
     except OSError:

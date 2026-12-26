@@ -61,12 +61,12 @@ def collect_health(
     path = Path(disk_path) if disk_path else Path.cwd()
     try:
         usage = shutil.disk_usage(path)
-        disk = {"free_bytes": usage.free, "total_bytes": usage.total}
+        disk: dict[str, int | None] = {"free_bytes": usage.free, "total_bytes": usage.total}
         disk_ok = usage.free >= 1024 * 1024 * 1024
     except OSError:
         disk = {"free_bytes": None, "total_bytes": None}
         disk_ok = False
-    payload = {
+    payload: dict[str, object] = {
         "status": "ok" if disk_ok else "degraded",
         "service": service,
         "version": version,

@@ -1,4 +1,5 @@
 """VOS-09 / FAM-11：CLI 任务生命周期命令契约。"""
+
 from __future__ import annotations
 
 import json

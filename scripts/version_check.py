@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 """CI 入口：校验 tag 与 version.json / 包 / 壳 / 安装器一致。"""
+
 from __future__ import annotations
 
 import sys

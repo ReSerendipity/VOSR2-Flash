@@ -62,8 +62,7 @@ def test_stop_sends_cancel_and_is_bounded():
 def _create_v1_db(path: Path) -> None:
     con = sqlite3.connect(path)
     try:
-        con.executescript(
-            """
+        con.executescript("""
             CREATE TABLE history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 input_file TEXT NOT NULL,
@@ -96,8 +95,7 @@ def _create_v1_db(path: Path) -> None:
             INSERT INTO history (input_file, status, created_at)
             VALUES ('/tmp/a.png', 'completed', '2026-01-01 00:00:00');
             PRAGMA user_version=1;
-            """
-        )
+            """)
         con.commit()
     finally:
         con.close()

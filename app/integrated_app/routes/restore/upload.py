@@ -311,9 +311,7 @@ async def _run_restore_task(
     started = time.monotonic()
     out_path = ""
     published = False
-    progress_cb = _make_progress_cb(
-        task_id, history_db, cancel_event, asyncio.get_running_loop()
-    )
+    progress_cb = _make_progress_cb(task_id, history_db, cancel_event, asyncio.get_running_loop())
 
     try:
         out_path = restore_output_path(task_id, input_path)

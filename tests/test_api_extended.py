@@ -734,4 +734,3 @@ def test_download_uninstall_reports_delete_failure(client, monkeypatch):
     resp = client.post("/api/downloads/uninstall", json={"kind": "model", "target": "VOSR2"})
     assert resp.status_code == 500
     assert resp.json()["error"]["code"] == "UNINSTALL_FAILED"
-
