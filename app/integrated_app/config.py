@@ -77,6 +77,10 @@ DEFAULTS: dict[str, Any] = {
             "queue_maxsize": 100,
             "max_timeout_seconds": 86400,
             "progress_stall_timeout_minutes": 30,
+            # VOS-08：多 worker/多 GPU 预留接口。当前实现固定单 worker，
+            # worker_count 仅登记请求值，不会改变实际并发数。
+            "worker_count": 1,
+            "gpu_devices": ["0"],
         },
         "sse": {"heartbeat_interval_seconds": 30, "max_duration_seconds": 3600},
     },
@@ -162,6 +166,30 @@ class AppConfig:
     @property
     def data(self) -> dict[str, Any]:
         return self._data
+
+
+def runtime_parallelism(config: dict[str, Any]) -> dict[str, Any]:
+    """VOS-08：返回多 worker/多 GPU 预留配置的规范化视图。
+
+    当前任务队列固定单 worker；``worker_count`` 只作为后续扩展的请求值
+    暴露，不改变实际并发，避免本地单用户机器被误配置拖垮。
+    """
+    task = config.get("task", {}) if isinstance(config, dict) else {}
+    if not isinstance(task, dict):
+        task = {}
+    try:
+        requested = max(1, min(int(task.get("worker_count", 1)), 8))
+    except (TypeError, ValueError):
+        requested = 1
+    devices = task.get("gpu_devices", ["0"])
+    if not isinstance(devices, list) or not devices:
+        devices = ["0"]
+    return {
+        "worker_count": 1,
+        "requested_worker_count": requested,
+        "gpu_devices": [str(d) for d in devices],
+        "multi_worker_supported": False,
+    }
 
 
 def get_app_config() -> AppConfig:

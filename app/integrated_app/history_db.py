@@ -22,7 +22,76 @@ from typing import Any, Sequence
 import aiosqlite
 from loguru import logger
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# VOS-03：版本化迁移链。每个函数只做 current→current+1 的幂等变更。
+async def _migrate_1_to_2(db: aiosqlite.Connection) -> None:
+    cursor = await db.execute("PRAGMA table_info(history)")
+    columns = {row[1] for row in await cursor.fetchall()}
+    if "updated_at" not in columns:
+        await db.execute("ALTER TABLE history ADD COLUMN updated_at TEXT DEFAULT ''")
+    await db.execute("CREATE INDEX IF NOT EXISTS idx_history_status_created ON history(status, created_at)")
+
+
+MIGRATIONS = {1: _migrate_1_to_2}
+
+
+def _backup_database(db_path: str, version: int) -> str:
+    """用 sqlite3 backup API 做一致性备份（兼容 WAL），返回备份路径。"""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup_path = f"{db_path}.bak-v{version}-{stamp}"
+    source = sqlite3.connect(db_path)
+    target = sqlite3.connect(backup_path)
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+    return backup_path
+
+
+async def _user_version(db: aiosqlite.Connection) -> int:
+    cursor = await db.execute("PRAGMA user_version")
+    row = await cursor.fetchone()
+    return int(row[0]) if row else 0
+
+
+async def _create_schema(db: aiosqlite.Connection) -> None:
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            input_file TEXT NOT NULL,
+            output_file TEXT DEFAULT '',
+            task_type TEXT DEFAULT 'image',
+            status TEXT DEFAULT 'pending',
+            checkpoint TEXT DEFAULT '',
+            params_json TEXT DEFAULT '{}',
+            error TEXT DEFAULT '',
+            processing_time REAL DEFAULT 0,
+            output_size INTEGER DEFAULT 0,
+            created_at TEXT NOT NULL
+        )
+        """)
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS tasks (
+            task_id TEXT PRIMARY KEY,
+            record_id INTEGER,
+            status TEXT DEFAULT 'pending',
+            progress REAL DEFAULT 0,
+            message TEXT DEFAULT '',
+            error TEXT DEFAULT '',
+            output_path TEXT DEFAULT '',
+            output_size INTEGER DEFAULT 0,
+            processing_time REAL DEFAULT 0,
+            current_stage TEXT DEFAULT '',
+            task_type TEXT DEFAULT 'image',
+            params_json TEXT DEFAULT '{}',
+            created_at TEXT NOT NULL,
+            finished_at TEXT DEFAULT NULL
+        )
+        """)
+    await db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)")
+
 
 # tasks.status 合法取值
 TASK_STATUSES = ("pending", "processing", "completed", "failed", "cancelled")
@@ -72,43 +141,38 @@ class HistoryDB:
         self._db.row_factory = sqlite3.Row
         await self._db.execute("PRAGMA journal_mode=WAL")
         await self._db.execute("PRAGMA busy_timeout=5000")
-        await self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
-        await self._db.execute("""
-            CREATE TABLE IF NOT EXISTS history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                input_file TEXT NOT NULL,
-                output_file TEXT DEFAULT '',
-                task_type TEXT DEFAULT 'image',
-                status TEXT DEFAULT 'pending',
-                checkpoint TEXT DEFAULT '',
-                params_json TEXT DEFAULT '{}',
-                error TEXT DEFAULT '',
-                processing_time REAL DEFAULT 0,
-                output_size INTEGER DEFAULT 0,
-                created_at TEXT NOT NULL
+        current = await _user_version(self._db)
+        if current > SCHEMA_VERSION:
+            await self._db.close()
+            self._db = None
+            raise RuntimeError(
+                f"数据库版本 {current} 高于当前程序支持的 {SCHEMA_VERSION}，请升级应用后再启动"
             )
-            """)
-        await self._db.execute("""
-            CREATE TABLE IF NOT EXISTS tasks (
-                task_id TEXT PRIMARY KEY,
-                record_id INTEGER,
-                status TEXT DEFAULT 'pending',
-                progress REAL DEFAULT 0,
-                message TEXT DEFAULT '',
-                error TEXT DEFAULT '',
-                output_path TEXT DEFAULT '',
-                output_size INTEGER DEFAULT 0,
-                processing_time REAL DEFAULT 0,
-                current_stage TEXT DEFAULT '',
-                task_type TEXT DEFAULT 'image',
-                params_json TEXT DEFAULT '{}',
-                created_at TEXT NOT NULL,
-                finished_at TEXT DEFAULT NULL
-            )
-            """)
-        await self._db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)")
-        await self._db.commit()
-        logger.info(f"历史数据库已初始化: {self.db_path}")
+        created = False
+        if current == 0:
+            await _create_schema(self._db)
+            await self._db.execute("PRAGMA user_version=1")
+            current = 1
+            created = True
+        backup_path = None
+        if current < SCHEMA_VERSION and not created:
+            backup_path = _backup_database(self.db_path, current)
+            logger.info(f"数据库迁移前已备份: {backup_path}")
+        try:
+            for version in range(current, SCHEMA_VERSION):
+                migration = MIGRATIONS.get(version)
+                if migration is None:
+                    raise RuntimeError(f"缺少 v{version}→v{version + 1} 迁移")
+                await migration(self._db)
+                await self._db.execute(f"PRAGMA user_version={version + 1}")
+            await self._db.commit()
+        except Exception as exc:
+            await self._db.rollback()
+            await self._db.close()
+            self._db = None
+            suffix = f"；备份: {backup_path}" if backup_path else ""
+            raise RuntimeError(f"数据库迁移失败，已阻止启动: {type(exc).__name__}: {exc}{suffix}") from exc
+        logger.info(f"历史数据库已初始化: {self.db_path} (schema v{SCHEMA_VERSION})")
 
     async def close(self) -> None:
         if self._db is not None:
@@ -192,11 +256,22 @@ class HistoryDB:
         return dict(row) if row else None
 
     async def get_records(
-        self, page: int = 1, page_size: int = 20, status: str | None = None
+        self,
+        page: int = 1,
+        page_size: int = 20,
+        status: str | None = None,
+        query: str | None = None,
     ) -> tuple[list[dict], int]:
-        where, params = "", []
+        clauses, params = [], []
         if status:
-            where, params = "WHERE h.status = ?", [status]
+            clauses.append("h.status = ?")
+            params.append(status)
+        keyword = (query or "").strip()
+        if keyword:
+            like = f"%{keyword}%"
+            clauses.append("(h.input_file LIKE ? OR h.output_file LIKE ?)")
+            params.extend([like, like])
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         cursor = await self.db.execute(f"SELECT COUNT(*) FROM history h {where}", params)
         count_row = await cursor.fetchone()
         total = int(count_row[0]) if count_row is not None else 0
@@ -211,6 +286,17 @@ class HistoryDB:
         cursor = await self.db.execute("DELETE FROM history WHERE id = ?", (record_id,))
         await self.db.commit()
         return cursor.rowcount > 0
+
+    async def delete_records(self, record_ids: list[int]) -> int:
+        ids = sorted({int(rid) for rid in record_ids})
+        if not ids:
+            return 0
+        placeholders = ", ".join("?" for _ in ids)
+        cursor = await self.db.execute(
+            f"DELETE FROM history WHERE id IN ({placeholders})", ids
+        )
+        await self.db.commit()
+        return cursor.rowcount or 0
 
     async def count_records(self) -> int:
         cursor = await self.db.execute("SELECT COUNT(*) FROM history")

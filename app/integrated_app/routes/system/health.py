@@ -9,6 +9,7 @@ import os
 
 from fastapi import APIRouter, Depends
 
+from app.integrated_app.config import runtime_parallelism
 from app.integrated_app.dependencies import (
     get_config,
     get_model_manager,
@@ -74,6 +75,7 @@ async def health(
                 for c in checkpoints
             ],
             "queue": task_queue.stats(),
+            "parallelism": runtime_parallelism(config),
             "default_checkpoint": config.get("model", {}).get("default_checkpoint", "VOSR2"),
         }
     )

@@ -179,7 +179,12 @@
     "empty_desc": "Head to the workbench and upload your first image.",
     "confirm_delete": "Delete this record?",
     "total_prefix": "Total ",
-    "total_suffix": " records"
+    "total_suffix": " records",
+    "search_placeholder": "Search by filename",
+    "bulk_delete": "Delete selected",
+    "select_all": "Select all",
+    "confirm_bulk_delete": "Delete the selected records? This cannot be undone.",
+    "bulk_deleted": "Selected records deleted"
   },
   "settings": {
     "title": "Settings",

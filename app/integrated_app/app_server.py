@@ -24,7 +24,7 @@ from typing import Any
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, PROJECT_ROOT)
-os.chdir(PROJECT_ROOT)
+# VOS-05：不再 os.chdir。所有路径均基于 PROJECT_ROOT / __file__ 解析。
 
 LOG_FORMAT = (
     "[%(asctime)s] [%(levelname)s] [%(name)s:%(filename)s:%(lineno)d] "
@@ -90,6 +90,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.responses import Response  # noqa: E402
 
 from app.integrated_app.config import load_config  # noqa: E402
+from app.integrated_app.family_health import install_healthz  # noqa: E402
 from app.integrated_app.event_bus import event_bus  # noqa: E402
 from app.integrated_app.history_db import HistoryDB  # noqa: E402
 from app.integrated_app.i18n import init_i18n  # noqa: E402
@@ -188,7 +189,9 @@ async def lifespan(app: FastAPI):
 
     host = config.get("server", {}).get("host", "127.0.0.1")
     port = config.get("server", {}).get("port", 7871)
-    if config.get("server", {}).get("auto_open_browser", True):
+    # 仅真实启动时打开浏览器；pytest 的 TestClient 每次进 lifespan 都会走到这里，
+    # 不能让它反复拉起 127.0.0.1 标签页。
+    if config.get("server", {}).get("auto_open_browser", True) and not os.environ.get("PYTEST_CURRENT_TEST"):
         asyncio.get_running_loop().call_later(1.5, lambda: webbrowser.open(f"http://{host}:{port}"))
 
     logger.info(f"VOSR2-Flash 已启动: http://{host}:{port}")
@@ -232,6 +235,7 @@ def create_app(config: dict | None = None) -> FastAPI:
         redoc_url="/redoc" if enable_docs else None,
         openapi_url="/openapi.json" if enable_docs else None,
     )
+    install_healthz(app, "VOSR2-Flash", str(get_app_version()), model_state="see /api/system/health")
 
     # CORS（环境变量优先于 config.yaml）
     allowed_origins = config.get("server", {}).get(
@@ -264,8 +268,11 @@ def create_app(config: dict | None = None) -> FastAPI:
 
     app.state.config = config
     app.state.model_manager = ModelManager(AppConfig.load())
+    db_path = config.get("history", {}).get("db_path", "data/history.db")
+    if not os.path.isabs(db_path):
+        db_path = os.path.join(PROJECT_ROOT, db_path)
     app.state.history_db = HistoryDB(
-        db_path=config.get("history", {}).get("db_path", "data/history.db"),
+        db_path=db_path,
         max_records=config.get("history", {}).get("max_records", 10000),
     )
     app.state.task_queue = TaskQueue(
@@ -320,6 +327,14 @@ def create_app(config: dict | None = None) -> FastAPI:
     # LIFO：后添加 = 最外层。RequestID 最先执行，SecurityHeaders 最后装配
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, config=config)
+
+    # FAM-09：许可状态/接受记录；LICENSES 缺失时降级为 available=false，不阻断主流程。
+    from pathlib import Path
+
+    from app.integrated_app.family_licensing import register_license_routes
+
+    repo_root = Path(__file__).resolve().parents[2]
+    register_license_routes(app, repo_root, repo_root / "data" / "licenses")
     return app
 
 

@@ -37,6 +37,12 @@
     {% block head %}{% endblock %}
 </head>
 <body>
+    <div id="licenseBanner" style="display:none;padding:10px 16px;background:#3a2a12;color:#ffd48a;font:13px/1.5 system-ui,sans-serif;border-bottom:1px solid #6b5322">
+        <strong>许可已更新。</strong>
+        <span id="licenseText"></span>
+        <a href="/license" target="_blank" style="color:#ffe3b0">查看许可</a>
+        <button id="licenseAccept" type="button" style="margin-left:12px">接受</button>
+    </div>
     <div id="htmxIndicator" class="htmx-indicator">
         <div class="sv-top-progress-bar"></div>
     </div>
@@ -101,6 +107,22 @@
     <div class="sv-toast-container" id="toastContainer" role="status" aria-live="polite"></div>
 
     <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script>
+    (async () => {
+      try {
+        const r = await fetch('/api/license/status');
+        const s = await r.json();
+        if (!s.available || !s.needs_acceptance) return;
+        document.getElementById('licenseText').textContent =
+          `许可版本 ${s.product.license_version} / EULA ${s.product.eula_version} 需要重新确认。`;
+        document.getElementById('licenseBanner').style.display = 'block';
+        document.getElementById('licenseAccept').onclick = async () => {
+          const a = await fetch('/api/license/accept', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+          if (a.ok) document.getElementById('licenseBanner').style.display = 'none';
+        };
+      } catch (e) { /* 许可接口不可用时不阻断主流程 */ }
+    })();
+    </script>
     <script src="/static/vendor/htmx/htmx.min.js"></script>
     <script src="/static/js/app.js?v={{ app_version | default('0.1.0') }}"></script>
     {% block scripts %}{% endblock %}

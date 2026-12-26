@@ -28,7 +28,9 @@ MAX_WORKER_RESTARTS = 3
 
 
 class TaskQueue:
-    def __init__(self, *, maxsize: int = 100, task_timeout_seconds: int = 86400):
+    STOP_TIMEOUT_S = 10.0
+
+    def __init__(self, *, maxsize: int = 100, task_timeout_seconds: int = 86400, stop_timeout_seconds: float | None = None):
         self._queue: asyncio.Queue[QueueItem | None] = asyncio.Queue(maxsize=max(0, maxsize))
         self._cancelled_ids: set[str] = set()
         self._reserved_ids: set[str] = set()
@@ -38,6 +40,7 @@ class TaskQueue:
         self._running = False
         self._stopping = False
         self._task_timeout = max(1, task_timeout_seconds)
+        self._stop_timeout = max(0.05, stop_timeout_seconds or self.STOP_TIMEOUT_S)
         self._restart_count = 0
         self._cancel_callbacks: dict[str, CancelCallback] = {}
 
@@ -63,11 +66,34 @@ class TaskQueue:
             if item is not None:
                 self._release_task_id(item[0])
         self._notify_space_waiters()
-        if self._worker_task is not None:
-            if self._current_task_id is None:
-                self._worker_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._worker_task
+
+        # VOS-02：先给运行中任务发取消令牌，再有界等待；超时强制 cancel worker。
+        current = self._current_task_id
+        if current:
+            callback = self._cancel_callbacks.get(current)
+            if callback:
+                with contextlib.suppress(Exception):
+                    callback()
+            self._cancelled_ids.add(current)
+        worker = self._worker_task
+        if worker is not None:
+            if current is None:
+                # 空闲 worker 阻塞在 queue.get()，不会自己看到 _running=False。
+                worker.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await worker
+            else:
+                try:
+                    await asyncio.wait_for(asyncio.shield(worker), timeout=self._stop_timeout)
+                except asyncio.TimeoutError:
+                    logger.warning(
+                        f"任务队列关闭超过 {self._stop_timeout}s，强制取消 worker（当前任务 {current}）"
+                    )
+                    worker.cancel()
+                    with contextlib.suppress(asyncio.CancelledError, Exception):
+                        await asyncio.wait_for(worker, timeout=1.0)
+                except asyncio.CancelledError:
+                    pass
             self._worker_task = None
         logger.info("任务队列 worker 已停止")
 

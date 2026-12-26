@@ -179,7 +179,12 @@
     "empty_desc": "去修复工作台上传第一张图片吧。",
     "confirm_delete": "确认删除该记录？",
     "total_prefix": "共 ",
-    "total_suffix": " 条记录"
+    "total_suffix": " 条记录",
+    "search_placeholder": "按文件名搜索",
+    "bulk_delete": "批量删除",
+    "select_all": "全选",
+    "confirm_bulk_delete": "确认删除选中的记录？此操作不可撤销。",
+    "bulk_deleted": "已删除选中的记录"
   },
   "settings": {
     "title": "设置",

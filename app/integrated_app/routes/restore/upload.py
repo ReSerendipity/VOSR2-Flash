@@ -39,9 +39,6 @@ from app.integrated_app.utils.response import respond_success
 
 router = APIRouter(prefix="/api/restore", tags=["修复"])
 
-# 推理线程回调进度时需要把协程抛回事件循环；submit 时注入
-_LOOP_HOLDER: dict[str, asyncio.AbstractEventLoop] = {}
-
 _STAGE_LABELS = {
     "load_vae": "加载 VAE",
     "load_venc": "加载 DINOv2",
@@ -109,39 +106,112 @@ def _remove_restore_artifacts(out_path: str, *, remove_final: bool = True) -> No
             os.remove(path)
 
 
-def _make_progress_cb(
-    task_id: str, history_db: HistoryDB, cancel_event: threading.Event | None = None
-):
-    """引擎进度回调（推理线程调用）-> 线程安全地写 tasks 表。
+class _ProgressCoalescer:
+    """VOS-01：引擎每个 step/tile 只更新内存快照，最多每 300ms 合并写一次 DB。
 
-    取消事件已置位时抛 InferenceCancelled，引擎的进度上报会把该异常原样透传，
-    从而在下一个采样步之前中止推理。
+    回调来自推理线程；flush 协程在事件循环执行，同一时刻最多一个在途任务，
+    避免 ``run_coroutine_threadsafe`` 积压 future。
     """
 
-    def _cb(stage: str, ratio: float, detail: str = "") -> None:
-        if cancel_event is not None and cancel_event.is_set():
-            raise InferenceCancelled(task_id)
-        loop = _LOOP_HOLDER.get("loop")
-        if loop is None or loop.is_closed():
-            return
+    INTERVAL_S = 0.3
+
+    def __init__(
+        self,
+        task_id: str,
+        history_db: HistoryDB,
+        cancel_event: threading.Event | None = None,
+        loop: asyncio.AbstractEventLoop | None = None,
+    ) -> None:
+        self.task_id = task_id
+        self.history_db = history_db
+        self.cancel_event = cancel_event
+        self.loop = loop
+        self._lock = threading.Lock()
+        self._pending: tuple[float, str, str] | None = None
+        self._scheduled = False
+        self._closed = False
+        self._last_schedule = 0.0
+
+    def __call__(self, stage: str, ratio: float, detail: str = "") -> None:
+        if self.cancel_event is not None and self.cancel_event.is_set():
+            raise InferenceCancelled(self.task_id)
         label = _STAGE_LABELS.get(stage, stage)
         # detail 来自瓦片级进度（「第 x 块 / 共 y 块」），拼在阶段名后便于前端直显
         message = f"{label} · {detail}" if detail else label
+        value = round(min(max(float(ratio), 0.0), 1.0), 4)
+        with self._lock:
+            if self._closed:
+                return
+            self._pending = (value, message, stage)
+        now = time.monotonic()
+        if now - self._last_schedule >= self.INTERVAL_S:
+            self._schedule()
+
+    def _schedule(self) -> None:
+        loop = self.loop
+        if loop is None or loop.is_closed():
+            return
+        with self._lock:
+            if self._scheduled or self._closed:
+                return
+            self._scheduled = True
+            self._last_schedule = time.monotonic()
         try:
-            asyncio.run_coroutine_threadsafe(
-                common.update_task_state(
-                    task_id,
-                    history_db,
-                    progress=round(min(max(ratio, 0.0), 1.0), 4),
-                    message=message,
-                    current_stage=stage,
-                ),
-                loop,
+            loop.call_soon_threadsafe(self._spawn_flush)
+        except RuntimeError:
+            with self._lock:
+                self._scheduled = False
+
+    def _spawn_flush(self) -> None:
+        asyncio.create_task(self._flush())
+
+    async def _write(self, item: tuple[float, str, str]) -> None:
+        progress, message, stage = item
+        try:
+            await common.update_task_state(
+                self.task_id,
+                self.history_db,
+                progress=progress,
+                message=message,
+                current_stage=stage,
             )
         except Exception:
-            pass  # 进度回调失败不影响推理
+            logger.debug(f"进度写库失败（忽略，不影响推理）: {self.task_id}")
 
-    return _cb
+    async def _flush(self) -> None:
+        with self._lock:
+            item, self._pending = self._pending, None
+            self._scheduled = False
+        if item is not None:
+            await self._write(item)
+        with self._lock:
+            more = self._pending is not None and not self._closed
+        if more:
+            self._schedule()
+
+    async def flush_final(self) -> None:
+        with self._lock:
+            item, self._pending = self._pending, None
+            self._closed = True
+            self._scheduled = False
+        if item is not None:
+            await self._write(item)
+
+    async def aclose(self) -> None:
+        with self._lock:
+            self._pending = None
+            self._closed = True
+            self._scheduled = False
+
+
+def _make_progress_cb(
+    task_id: str,
+    history_db: HistoryDB,
+    cancel_event: threading.Event | None = None,
+    loop: asyncio.AbstractEventLoop | None = None,
+) -> _ProgressCoalescer:
+    """引擎进度回调：取消语义不变，写库由 :class:`_ProgressCoalescer` 合并。"""
+    return _ProgressCoalescer(task_id, history_db, cancel_event, loop)
 
 
 async def _mark_restore_timeout(task_id: str, history_db: HistoryDB, record_id: int | None) -> None:
@@ -241,6 +311,9 @@ async def _run_restore_task(
     started = time.monotonic()
     out_path = ""
     published = False
+    progress_cb = _make_progress_cb(
+        task_id, history_db, cancel_event, asyncio.get_running_loop()
+    )
 
     try:
         out_path = restore_output_path(task_id, input_path)
@@ -256,7 +329,6 @@ async def _run_restore_task(
         )
 
         engine = model_manager.get_engine(checkpoint or None)
-        progress_cb = _make_progress_cb(task_id, history_db, cancel_event)
 
         def _run() -> str:
             nonlocal published
@@ -359,6 +431,9 @@ async def _run_restore_task(
                 error=str(exc),
                 processing_time=round(time.monotonic() - started, 2),
             )
+    finally:
+        # 终态写入后不再允许晚到的进度 flush 覆盖 status/message。
+        await progress_cb.aclose()
 
 
 @router.post("/")
@@ -409,7 +484,6 @@ async def upload_and_restore(
     )
     await history_db.create_task(task_id, record_id, params_json=common.params_to_json(params))
 
-    _LOOP_HOLDER["loop"] = asyncio.get_running_loop()
     cancel_event = threading.Event()
     try:
         await task_queue.submit(

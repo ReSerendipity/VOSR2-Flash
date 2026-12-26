@@ -126,8 +126,6 @@ async def recover_orphans(
     if not orphans:
         return {"requeued": 0, "marked_failed": 0}
 
-    # 重新入队的任务在 worker 协程里执行，进度回调需要事件循环句柄（与上传路径一致）
-    upload_mod._LOOP_HOLDER["loop"] = asyncio.get_running_loop()
     requeued = 0
     marked_failed = 0
     recovered_completed = 0

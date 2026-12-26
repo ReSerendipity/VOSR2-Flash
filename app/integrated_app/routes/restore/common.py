@@ -67,6 +67,12 @@ async def get_task_state(task_id: str, history_db: HistoryDB) -> dict | None:
 
 async def update_task_state(task_id: str, history_db: HistoryDB, **kwargs) -> None:
     await history_db.update_task(task_id, **kwargs)
+    # VOS-04：状态每次变化只发布一次事件，SSE 订阅者不再 0.5s 轮询数据库。
+    from app.integrated_app.event_bus import event_bus
+
+    task = await history_db.get_task(task_id)
+    if task:
+        event_bus.publish("task_progress", task)
 
 
 def is_image(filename: str) -> bool:

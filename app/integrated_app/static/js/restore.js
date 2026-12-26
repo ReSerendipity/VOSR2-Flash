@@ -618,7 +618,7 @@
             persistParams();
             state.cancelRequested = false;
             el.btnStart.disabled = true;
-            el.errorCard.hidden = true;
+            el.btnCancel.disabled = false;
             el.resultCard.hidden = true;
             el.progressCard.hidden = false;
             state.startedAt = Date.now();
@@ -791,11 +791,14 @@
 
         el.btnCancel.addEventListener('click', async () => {
             state.cancelRequested = true;
+            el.btnCancel.disabled = true;
+            setProgress(0, t('status.cancelling', '正在停止'), t('restore.stopping', '正在停止：等待当前 tile/step 结束…'));
             if (!state.taskId) return;
             try {
                 await VOSR2.api.post(`/api/restore/${state.taskId}/cancel`, {});
-                VOSR2.toast(t('restore.cancelled', '已取消'), 'info');
+                VOSR2.toast(t('restore.stopping', '正在停止：等待当前 tile/step 结束…'), 'info');
             } catch (err) {
+                el.btnCancel.disabled = false;
                 VOSR2.toast(err.message, 'error');
             }
         });

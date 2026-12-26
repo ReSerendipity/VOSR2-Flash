@@ -40,6 +40,7 @@
 |---|---|---|
 | [docs/release-governance.md](release-governance.md) | 发布 / 回滚治理：版本位同步、资产清单与 SHA-256 校验、draft 人工审核、回滚方式与演练节奏 | 现行 |
 | [docs/agent-contract.md](agent-contract.md) | 自动化 agent 协作契约 v2（与 governance 模板逐字节一致） | 现行 |
+| [docs/MULTI_WORKER.md](MULTI_WORKER.md) | 多 worker/多 GPU 预留配置与单 worker 边界（VOS-08） | 现行 |
 | [docs/tech-debt.md](tech-debt.md) | 技术债登记清单：TD-001~TD-014，含级别、证据、处置方向与偿还状态 | 现行 |
 | [docs/安装包构建与溯源.md](安装包构建与溯源.md) | 主分发物 Setup.exe 的构建、SHA256SUMS / provenance 强制校验与可复现实测口径（TD-011） | 现行 |
 | [docs/发布与分发-单文件安装包.md](发布与分发-单文件安装包.md) | 单文件安装包 + 环境/模型自助下载：环境默认 archive（分卷离线安装，online 为可选开关）+ 模型分发口径 | 现行 |

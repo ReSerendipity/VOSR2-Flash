@@ -284,6 +284,12 @@
 .sv-recent-meta { font-size: 11px; color: var(--sv-text-muted); }
 
 /* ── 历史记录表 ── */
+.sv-history-toolbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 12px 14px; border-bottom: 1px solid var(--sv-border);
+}
+.sv-history-search { max-width: 320px; }
+.sv-history-table .col-check { width: 36px; text-align: center; }
 .sv-history-table .col-thumb { width: 84px; }
 .sv-history-table .col-size { width: 100px; white-space: nowrap; }
 .sv-history-table .col-dur { width: 84px; white-space: nowrap; }

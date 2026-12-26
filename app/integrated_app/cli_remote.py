@@ -147,4 +147,85 @@ def restore(
     }
 
 
-__all__ = ["RemoteError", "probe", "restore"]
+__all__ = ["RemoteError", "probe", "restore", "api_request", "submit_restore", "download_file"]
+
+
+def api_request(
+    base_url: str,
+    method: str,
+    path: str,
+    *,
+    params: dict[str, Any] | None = None,
+    json_body: dict[str, Any] | None = None,
+    timeout: float = 30.0,
+) -> Any:
+    """统一 JSON 请求：解包 respond_success 的 data，错误转 RemoteError。"""
+    with _client(base_url, timeout) as client:
+        headers = {} if method.upper() in {"GET", "HEAD"} else _csrf_headers(client)
+        resp = client.request(method, path, params=params, json=json_body, headers=headers)
+        if resp.status_code >= 400:
+            raise RemoteError(f"{method} {path} -> HTTP {resp.status_code}: {resp.text[:300]}")
+        try:
+            payload = resp.json()
+        except ValueError as exc:
+            raise RemoteError(f"{method} {path} 返回非 JSON") from exc
+    if isinstance(payload, dict) and payload.get("success") is False:
+        raise RemoteError(str(payload.get("error") or "服务返回失败"))
+    if isinstance(payload, dict) and "data" in payload:
+        return payload["data"]
+    return payload
+
+
+def submit_restore(
+    base_url: str,
+    source: str,
+    *,
+    params: dict[str, Any],
+    checkpoint: str,
+) -> dict[str, Any]:
+    """异步提交单张图，立即返回 task_id（VOS-09 异步任务模式）。"""
+    with _client(base_url) as client:
+        probe(base_url)
+        headers = _csrf_headers(client)
+        with open(source, "rb") as fh:
+            resp = client.post(
+                "/api/restore/",
+                files={"file": (os.path.basename(source), fh, "image/png")},
+                data={k: str(v) for k, v in {**params, "checkpoint": checkpoint}.items()},
+                headers=headers,
+            )
+        if resp.status_code >= 400:
+            raise RemoteError(f"提交失败 HTTP {resp.status_code}: {resp.text[:300]}")
+        payload = resp.json()
+    data = payload.get("data") or payload
+    if not isinstance(data, dict) or not data.get("task_id"):
+        raise RemoteError("服务未返回 task_id")
+    return data
+
+
+def download_file(
+    base_url: str,
+    path: str,
+    output_dir: str,
+    *,
+    filename: str = "",
+) -> dict[str, Any]:
+    """流式下载二进制端点，返回落盘路径与字节数。"""
+    os.makedirs(output_dir, exist_ok=True)
+    with _client(base_url, timeout=120.0) as client:
+        with client.stream("GET", path) as resp:
+            if resp.status_code >= 400:
+                raise RemoteError(f"下载失败 HTTP {resp.status_code}")
+            name = filename
+            if not name:
+                disposition = resp.headers.get("Content-Disposition", "")
+                if "filename=" in disposition:
+                    name = disposition.split("filename=", 1)[1].strip().strip('"')
+            name = os.path.basename(name) or "download.bin"
+            target = os.path.join(output_dir, name)
+            written = 0
+            with open(target, "wb") as out:
+                for chunk in resp.iter_bytes():
+                    out.write(chunk)
+                    written += len(chunk)
+    return {"path": target, "bytes": written}

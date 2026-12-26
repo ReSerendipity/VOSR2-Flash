@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import os
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from loguru import logger
 
@@ -17,7 +17,7 @@ from app.integrated_app.dependencies import get_config, get_history_db
 from app.integrated_app.history_db import HistoryDB
 from app.integrated_app.security.path_guard import build_default_path_guard
 from app.integrated_app.utils.imaging import build_thumbnail, probe_alpha, thumbnail_path
-from app.integrated_app.utils.response import respond_success
+from app.integrated_app.utils.response import respond_error, respond_success
 
 router = APIRouter(prefix="/api/system", tags=["系统"])
 
@@ -29,15 +29,19 @@ async def list_history(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     status: str | None = None,
+    q: str | None = Query(None, max_length=200, description="按输入/输出文件名模糊检索"),
     history_db: HistoryDB = Depends(get_history_db),
 ):
-    records, total = await history_db.get_records(page=page, page_size=page_size, status=status)
+    records, total = await history_db.get_records(
+        page=page, page_size=page_size, status=status, query=q
+    )
     return respond_success(
         {
             "records": records,
             "total": total,
             "page": page,
             "page_size": page_size,
+            "q": (q or "").strip(),
         }
     )
 
@@ -89,3 +93,43 @@ async def delete_history(record_id: int, history_db: HistoryDB = Depends(get_his
     if not ok:
         raise HTTPException(status_code=404, detail="记录不存在")
     return respond_success({"deleted": record_id})
+
+
+@router.post("/history/bulk-delete")
+async def bulk_delete_history(request: Request, history_db: HistoryDB = Depends(get_history_db)):
+    """批量删除历史记录；必须显式 confirm=true，避免误触。"""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    if body.get("confirm") is not True:
+        return respond_error(
+            code="CONFIRM_REQUIRED",
+            message="批量删除需要 confirm=true",
+            status=400,
+        )
+    raw_ids = body.get("ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        return respond_error(
+            code="INVALID_IDS",
+            message="ids 必须是非空数组",
+            status=400,
+        )
+    try:
+        ids = sorted({int(rid) for rid in raw_ids})
+    except (TypeError, ValueError):
+        return respond_error(
+            code="INVALID_IDS",
+            message="ids 必须全部是整数",
+            status=400,
+        )
+    if len(ids) > 500:
+        return respond_error(
+            code="TOO_MANY_IDS",
+            message="单次最多删除 500 条",
+            status=400,
+        )
+    deleted = await history_db.delete_records(ids)
+    return respond_success({"requested": len(ids), "deleted": deleted})

@@ -285,15 +285,21 @@ def test_upload_strips_path_from_filename(client, _isolated_uploads):
 # ── 取消：状态机只允许 pending / processing ───────────────────────────────
 @pytest.mark.parametrize("status", ["pending", "processing"])
 def test_cancel_active_task(client, db_path, status):
-    """排队中/运行中可取消，且任务与历史记录同步置为 cancelled。"""
+    """排队中立即取消；运行中先显示“正在停止”，终态由推理线程写入。"""
     task_id, record_id = _insert_task(db_path, status, progress=0.3)
     resp = client.post(f"/api/restore/{task_id}/cancel")
     assert resp.status_code == 200
-    assert resp.json()["data"]["status"] == "cancelled"
+    expected = "cancelled" if status == "pending" else "cancelling"
+    assert resp.json()["data"]["status"] == expected
 
-    assert _task_row(db_path, task_id)["status"] == "cancelled"
-    assert _record_row(db_path, record_id)["status"] == "cancelled"
-    assert "取消" in _task_row(db_path, task_id)["error"]
+    if status == "pending":
+        assert _task_row(db_path, task_id)["status"] == "cancelled"
+        assert _record_row(db_path, record_id)["status"] == "cancelled"
+        assert "取消" in _task_row(db_path, task_id)["error"]
+    else:
+        row = _task_row(db_path, task_id)
+        assert row["status"] == "processing"
+        assert "正在停止" in row["message"]
 
 
 @pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
@@ -595,6 +601,61 @@ def test_history_status_filter(client, db_path):
     assert completed and all(r["status"] == "completed" for r in completed)
 
 
+def test_history_filename_search(client, db_path):
+    _, cat_id = _insert_task(db_path, "completed", input_file="/uploads/cat_photo.png")
+    _insert_task(db_path, "completed", input_file="/uploads/dog_photo.png")
+    body = client.get("/api/system/history?q=cat").json()["data"]
+    assert body["total"] == 1
+    assert [r["id"] for r in body["records"]] == [cat_id]
+    assert body["q"] == "cat"
+
+
+def test_history_search_combines_with_status(client, db_path):
+    _insert_task(db_path, "completed", input_file="/uploads/cat_photo.png")
+    _insert_task(db_path, "failed", input_file="/uploads/cat_photo.png")
+    body = client.get("/api/system/history?q=cat&status=failed").json()["data"]
+    assert body["total"] == 1
+    assert body["records"][0]["status"] == "failed"
+
+
+def test_history_bulk_delete_requires_explicit_confirm(client, db_path):
+    _, first = _insert_task(db_path, "completed")
+    resp = client.post("/api/system/history/bulk-delete", json={"ids": [first]})
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "CONFIRM_REQUIRED"
+    assert _record_row(db_path, first) is not None
+
+
+def test_history_bulk_delete_deletes_only_requested(client, db_path):
+    _, first = _insert_task(db_path, "completed")
+    _, second = _insert_task(db_path, "failed")
+    _, keep = _insert_task(db_path, "completed")
+    resp = client.post(
+        "/api/system/history/bulk-delete",
+        json={"ids": [first, second, second], "confirm": True},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["data"] == {"requested": 2, "deleted": 2}
+    assert _record_row(db_path, first) is None
+    assert _record_row(db_path, second) is None
+    assert _record_row(db_path, keep) is not None
+
+
+@pytest.mark.parametrize("payload", [{"ids": [], "confirm": True}, {"ids": ["x"], "confirm": True}])
+def test_history_bulk_delete_rejects_bad_ids(client, payload):
+    resp = client.post("/api/system/history/bulk-delete", json=payload)
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "INVALID_IDS"
+
+
+def test_history_page_exposes_search_and_bulk_controls(client):
+    resp = client.get("/history")
+    assert resp.status_code == 200
+    html = resp.text
+    for marker in ('id="historySearch"', 'id="btnBulkDelete"', 'id="checkAll"', "bulk-delete"):
+        assert marker in html
+
+
 def test_history_delete_then_gone(client, db_path):
     _, record_id = _insert_task(db_path, "completed")
     assert client.delete(f"/api/system/history/{record_id}").json()["data"] == {
@@ -622,6 +683,16 @@ def test_history_thumb_falls_back_to_input(client, db_path, tmp_path):
         assert max(Image.open(io.BytesIO(resp.content)).size) <= 64
     finally:
         src.unlink(missing_ok=True)
+
+
+def test_health_exposes_single_worker_parallelism(client):
+    body = client.get("/api/system/health").json()["data"]
+    assert body["parallelism"] == {
+        "worker_count": 1,
+        "requested_worker_count": 1,
+        "gpu_devices": ["0"],
+        "multi_worker_supported": False,
+    }
 
 
 # ── 语言切换：参数契约 ────────────────────────────────────────────────────
@@ -663,3 +734,4 @@ def test_download_uninstall_reports_delete_failure(client, monkeypatch):
     resp = client.post("/api/downloads/uninstall", json={"kind": "model", "target": "VOSR2"})
     assert resp.status_code == 500
     assert resp.json()["error"]["code"] == "UNINSTALL_FAILED"
+

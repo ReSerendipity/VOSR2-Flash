@@ -15,10 +15,18 @@
     </div>
 
     <div class="sv-card">
+        <div class="sv-history-toolbar">
+            <input class="sv-input sv-history-search" id="historySearch" type="search"
+                   placeholder="{{ t('history.search_placeholder') }}" autocomplete="off">
+            <button class="sv-btn sv-btn-outline sv-btn-sm sv-btn-danger-text" id="btnBulkDelete" hidden>
+                <i class="bi bi-trash"></i> {{ t('history.bulk_delete') }}（<span id="selectedCount">0</span>）
+            </button>
+        </div>
         <div class="sv-card-body sv-p-0">
             <table class="sv-table sv-history-table" id="historyTable">
                 <thead>
                     <tr>
+                        <th class="col-check"><input type="checkbox" id="checkAll" aria-label="{{ t('history.select_all') }}"></th>
                         <th class="col-thumb">{{ t('history.thumb') }}</th>
                         <th>{{ t('history.input') }}</th>
                         <th>{{ t('history.status') }}</th>
@@ -29,7 +37,7 @@
                     </tr>
                 </thead>
                 <tbody id="historyBody">
-                    <tr><td colspan="7" class="sv-text-center sv-text-muted sv-p-8">{{ t('common.loading') }}</td></tr>
+                    <tr><td colspan="8" class="sv-text-center sv-text-muted sv-p-8">{{ t('common.loading') }}</td></tr>
                 </tbody>
             </table>
         </div>
@@ -52,9 +60,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageInfo = document.getElementById('pageInfo');
     const pagination = document.getElementById('pagination');
     const summary = document.getElementById('historySummary');
-    let page = 1, totalPages = 1;
+    const searchInput = document.getElementById('historySearch');
+    const checkAll = document.getElementById('checkAll');
+    const btnBulkDelete = document.getElementById('btnBulkDelete');
+    const selectedCount = document.getElementById('selectedCount');
+    let page = 1, totalPages = 1, q = '';
+    let selected = new Set();
 
     const statusText = s => I['status.' + s] || s;
+
+    function updateSelection() {
+        selectedCount.textContent = String(selected.size);
+        btnBulkDelete.hidden = selected.size === 0;
+        const boxes = [...body.querySelectorAll('[data-pick]')];
+        checkAll.checked = boxes.length > 0 && boxes.every(b => b.checked);
+        checkAll.indeterminate = !checkAll.checked && boxes.some(b => b.checked);
+    }
 
     function fmtDuration(sec) {
         const s = Math.round(Number(sec) || 0);
@@ -79,6 +100,9 @@ document.addEventListener('DOMContentLoaded', () => {
                    <i class="bi bi-download"></i> ${pick('history.download', '下载')}</a>`
             : '';
         return `<tr>
+            <td class="col-check"><input type="checkbox" data-pick data-id="${r.id}"
+                ${selected.has(String(r.id)) ? 'checked' : ''}
+                aria-label="${pick('history.select_all', '全选')}"></td>
             <td class="col-thumb">${thumb}</td>
             <td title="${VOSR2.escapeHtml(r.input_file || '')}">
                 <div class="sv-history-name">${VOSR2.escapeHtml(name)}</div>
@@ -97,10 +121,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function load() {
-        body.innerHTML = `<tr><td colspan="7" class="sv-text-center sv-text-muted sv-p-8">`
+        body.innerHTML = `<tr><td colspan="8" class="sv-text-center sv-text-muted sv-p-8">`
             + pick('common.loading', '加载中...') + '</td></tr>';
         try {
-            const data = await VOSR2.api.get(`/api/system/history?page=${page}&page_size=20`);
+            const params = new URLSearchParams({ page: String(page), page_size: '20' });
+            if (q) params.set('q', q);
+            const data = await VOSR2.api.get(`/api/system/history?${params.toString()}`);
             const records = data.records || [];
             totalPages = Math.max(1, Math.ceil((data.total || 0) / (data.page_size || 20)));
             pageInfo.textContent = `${data.page} / ${totalPages}`;
@@ -111,7 +137,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 : '';
 
             if (!records.length) {
-                body.innerHTML = `<tr><td colspan="7">
+                selected.clear();
+                updateSelection();
+                body.innerHTML = `<tr><td colspan="8">
                     <div class="sv-history-empty">
                         <i class="bi bi-clock-history"></i>
                         <div>${pick('history.empty', '暂无记录')}</div>
@@ -123,12 +151,61 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             body.innerHTML = records.map(row).join('');
+            updateSelection();
         } catch (err) {
-            body.innerHTML = `<tr><td colspan="7" class="sv-text-center sv-text-muted sv-p-8">`
+            body.innerHTML = `<tr><td colspan="8" class="sv-text-center sv-text-muted sv-p-8">`
                 + VOSR2.escapeHtml(err.message || pick('common.failed', '加载失败'))
                 + '</td></tr>';
         }
     }
+
+    body.addEventListener('change', e => {
+        const box = e.target.closest('[data-pick]');
+        if (!box) return;
+        if (box.checked) selected.add(box.getAttribute('data-id'));
+        else selected.delete(box.getAttribute('data-id'));
+        updateSelection();
+    });
+
+    checkAll.addEventListener('change', () => {
+        body.querySelectorAll('[data-pick]').forEach(box => {
+            box.checked = checkAll.checked;
+            if (checkAll.checked) selected.add(box.getAttribute('data-id'));
+            else selected.delete(box.getAttribute('data-id'));
+        });
+        updateSelection();
+    });
+
+    let searchTimer = null;
+    searchInput.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            q = searchInput.value.trim();
+            page = 1;
+            selected.clear();
+            load();
+        }, 300);
+    });
+
+    btnBulkDelete.addEventListener('click', async () => {
+        if (!selected.size) return;
+        if (!confirm(pick('history.confirm_bulk_delete', '确认删除选中的记录？此操作不可撤销。'))) return;
+        btnBulkDelete.disabled = true;
+        try {
+            await VOSR2.api.post('/api/system/history/bulk-delete', {
+                ids: [...selected].map(Number),
+                confirm: true,
+            });
+            selected.clear();
+            VOSR2.toast(pick('history.bulk_deleted', '已删除选中的记录'), 'success');
+            page = 1;
+            load();
+        } catch (err) {
+            VOSR2.toast(err.message, 'error');
+        } finally {
+            btnBulkDelete.disabled = false;
+        }
+    });
 
     body.addEventListener('click', async e => {
         const btn = e.target.closest('[data-del]');
@@ -136,6 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!confirm(pick('history.confirm_delete', '确认删除该记录？'))) return;
         try {
             await VOSR2.api.del(`/api/system/history/${btn.getAttribute('data-del')}`);
+            selected.clear();
             load();
         } catch (err) { VOSR2.toast(err.message, 'error'); }
     });

@@ -22,6 +22,8 @@ def app(tmp_path, monkeypatch):
 
     config_overrides = {
         "history": {"db_path": str(tmp_path / "test_history.db")},
+        # 测试期间禁止 lifespan 自动打开 127.0.0.1 标签页（真实浏览器会被反复拉起）。
+        "server": {"auto_open_browser": False},
     }
     app = create_app(config_overrides)
     yield app

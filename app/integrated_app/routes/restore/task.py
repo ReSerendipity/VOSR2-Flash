@@ -45,45 +45,54 @@ async def get_progress(
     heartbeat_interval = int(sse_cfg.get("heartbeat_interval_seconds", 30))
 
     async def event_generator():
+        from app.integrated_app.event_bus import event_bus
+
         start = asyncio.get_event_loop().time()
-        last_heartbeat = start
-        last_payload: str | None = None
+        queue = await event_bus.subscribe()
+
+        def payload_for(task: dict) -> str:
+            data = {
+                "task_id": task_id,
+                "status": task["status"],
+                "progress": task.get("progress", 0),
+                "message": task.get("message", ""),
+                "current_stage": task.get("current_stage", ""),
+                "error": task.get("error") or "",
+                "output_path": task.get("output_path") or "",
+                "output_size": task.get("output_size", 0),
+            }
+            return json.dumps(data, ensure_ascii=False)
+
         try:
+            # 建连时读一次快照；之后只消费事件，空闲时零 DB 查询。
+            task = await common.get_task_state(task_id, history_db)
+            if not task:
+                yield f"data: {json.dumps({'error': '任务不存在'})}\n\n"
+                return
+            yield f"data: {payload_for(task)}\n\n"
+            if task["status"] in ("completed", "failed", "cancelled"):
+                return
+
             while True:
                 now = asyncio.get_event_loop().time()
                 if now - start > max_duration:
                     yield f"data: {json.dumps({'task_id': task_id, 'status': 'timeout'})}\n\n"
                     break
-
-                task = await common.get_task_state(task_id, history_db)
-                if not task:
-                    yield f"data: {json.dumps({'error': '任务不存在'})}\n\n"
-                    break
-
-                data = {
-                    "task_id": task_id,
-                    "status": task["status"],
-                    "progress": task.get("progress", 0),
-                    "message": task.get("message", ""),
-                    "current_stage": task.get("current_stage", ""),
-                    "error": task.get("error") or "",
-                    "output_path": task.get("output_path") or "",
-                    "output_size": task.get("output_size", 0),
-                }
-                payload = json.dumps(data, ensure_ascii=False)
-                if payload != last_payload:
-                    last_payload = payload
-                    yield f"data: {payload}\n\n"
-
-                if task["status"] in ("completed", "failed", "cancelled"):
-                    break
-
-                if now - last_heartbeat >= heartbeat_interval:
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=heartbeat_interval)
+                except asyncio.TimeoutError:
                     yield ": heartbeat\n\n"
-                    last_heartbeat = now
-                await asyncio.sleep(0.5)
+                    continue
+                data = event.get("data") or {}
+                if data.get("task_id") != task_id:
+                    continue
+                yield f"data: {payload_for(data)}\n\n"
+                if data.get("status") in ("completed", "failed", "cancelled"):
+                    break
         except asyncio.CancelledError:
             pass
+        finally:
+            await event_bus.unsubscribe(queue)
 
     return StreamingResponse(
         event_generator(),
@@ -108,13 +117,23 @@ async def cancel_task(
     if task["status"] not in ("pending", "processing"):
         raise HTTPException(status_code=400, detail=f"任务状态为 {task['status']}，无法取消")
     task_queue.request_cancel(task_id)
+    if task["status"] == "pending":
+        await common.update_task_state(
+            task_id, history_db, status="cancelled", error="用户取消", finished_at=common.now_str()
+        )
+        record_id = task.get("record_id")
+        if record_id:
+            await history_db.update_record(record_id, status="cancelled", error="用户取消")
+        return respond_success({"task_id": task_id, "status": "cancelled"})
+
+    # VOS-06：运行中先显示“正在停止”，真正终态由推理线程在 tile/step 边界退出后写入。
     await common.update_task_state(
-        task_id, history_db, status="cancelled", error="用户取消", finished_at=common.now_str()
+        task_id,
+        history_db,
+        current_stage="cancelling",
+        message="正在停止：等待当前 tile/step 结束…",
     )
-    record_id = task.get("record_id")
-    if record_id:
-        await history_db.update_record(record_id, status="cancelled", error="用户取消")
-    return respond_success({"task_id": task_id, "status": "cancelled"})
+    return respond_success({"task_id": task_id, "status": "cancelling"})
 
 
 @router.get("/{task_id}/result")
