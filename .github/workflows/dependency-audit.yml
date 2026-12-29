@@ -64,10 +64,14 @@ jobs:
           #                   2.13.0 的 cu128 构建尚未发布 → 本仓不可达（钉版原因见 requirements.txt:3-4）。
           # 复查期限：2027-01-31 与「torch 2.13.0+cu128 发布」二者先到为准。
           # 复查动作：升级到 cu128 的 torch>=2.13.0 → 删掉下面两条 --ignore-vuln → 重跑本 workflow 确认转绿。
+          #   CVE-2026-137940  pillow 13.0.0：OSV 无修复版本（last_affected=13.0.0，PyPI 最新即 13.0.0），
+          #                   临时豁免待上游发版；复审截止 2027-03-31，Pillow 发布修复版本即注销。
+          #                   豁免登记：issue #21。
           # 发现已知漏洞退出非零 = 门禁；报告输出到任务日志
           python3 -m pip_audit -r requirements.txt --progress-spinner off --desc off \
             --ignore-vuln PYSEC-2026-139 \
-            --ignore-vuln PYSEC-2025-194
+            --ignore-vuln PYSEC-2025-194 \
+            --ignore-vuln CVE-2026-137940
 
       - name: Audit locked dependencies (requirements-lock.txt, 若已入库)
         run: |
@@ -76,7 +80,8 @@ jobs:
             # 同期限（2027-01-31 / torch 2.13.0+cu128 先到为准）、同复查动作——不加新豁免。
             python3 -m pip_audit -r requirements-lock.txt --progress-spinner off --desc off \
               --ignore-vuln PYSEC-2026-139 \
-              --ignore-vuln PYSEC-2025-194
+              --ignore-vuln PYSEC-2025-194 \
+              --ignore-vuln CVE-2026-137940
           else
             echo "requirements-lock.txt 尚未入库，跳过（锁文件面由在途工作流交付）"
           fi
