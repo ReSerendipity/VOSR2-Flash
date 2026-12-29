@@ -18,7 +18,7 @@ diffusers==0.42.1
 einops==0.8.2
 fairscale==0.4.13
 fastapi==0.162.7
-filelock==4.2.10
+filelock==4.3.0
 fsspec==2026.9.0
 h11==0.16.0
 hf-xet==1.8.0
