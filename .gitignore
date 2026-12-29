@@ -71,6 +71,7 @@ backups/
 .wb_download_tmp.sh
 
 # ── 编辑器 / 操作系统 ───────────────────────────────────────────────────────
+.idea/
 .vscode/
 *.swp
 .DS_Store
