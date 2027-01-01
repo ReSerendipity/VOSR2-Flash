@@ -180,26 +180,31 @@ def scan_models(config: dict) -> list[dict]:
     """扫描权重目录，返回各 checkpoint 的就位情况（不加载权重、不 import torch）。"""
     model_cfg = config.get("model", {}) or {}
     rel = model_cfg.get("pretrained_dir", "model")
-    root = rel if os.path.isabs(rel) else os.path.join(PROJECT_ROOT, rel)
+    root = os.path.realpath(rel if os.path.isabs(rel) else os.path.join(PROJECT_ROOT, rel))
     checkpoints = model_cfg.get("checkpoints", {}) or {}
     default = model_cfg.get("default_checkpoint", "")
     out: list[dict] = []
     for key, spec in checkpoints.items():
         if not isinstance(spec, dict):
             spec = {}
-        path = os.path.join(root, str(key))
+        path = os.path.realpath(os.path.join(root, str(key)))
+        if not path.startswith(root + os.sep):
+            logger.warning(f"跳过越界的模型目录: {key}")
+            continue
         files, size = _dir_stats(path)
         # 就位判定不能只看目录里有没有文件：下载中断/失败时常见的半成品
         # 只有 args.json，之前会被误报为“已安装”。以脚本的完整文件清单为准，
         # 所有必需文件都存在且非空才算 present；有文件但缺项时标记 partial。
         try:
             required_files = model_file_list(str(key))
-            missing_files = [
-                rel
-                for rel in required_files
-                if not os.path.isfile(os.path.join(root, rel))
-                or os.path.getsize(os.path.join(root, rel)) <= 0
-            ]
+            missing_files = []
+            for name in required_files:
+                item = os.path.realpath(os.path.join(root, name))
+                if not item.startswith(root + os.sep):
+                    missing_files.append(name)
+                    continue
+                if not os.path.isfile(item) or os.path.getsize(item) <= 0:
+                    missing_files.append(name)
         except Exception as exc:  # 清单不可读时保守判为未安装，避免假阳性
             logger.warning(f"读取模型 {key} 文件清单失败: {exc}")
             required_files = []
