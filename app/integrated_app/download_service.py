@@ -437,11 +437,13 @@ def uninstall_model(checkpoint: str, config: dict) -> None:
     model_cfg = config.get("model", {}) or {}
     rel = model_cfg.get("pretrained_dir", "model")
     root = os.path.realpath(rel if os.path.isabs(rel) else os.path.join(PROJECT_ROOT, rel))
-    raw_target = os.path.join(root, checkpoint)
+    raw_target = os.path.abspath(os.path.join(root, checkpoint))
+    if not raw_target.startswith(root + os.sep):
+        raise ValueError("checkpoint 目录越界")
     if os.path.islink(raw_target):
         raise ValueError("checkpoint 目录不能是符号链接")
     target = os.path.realpath(raw_target)
-    if os.path.commonpath((root, target)) != root or target == root:
+    if not target.startswith(root + os.sep) or target == root:
         raise ValueError("checkpoint 目录越界")
     if not os.path.isdir(target):
         return

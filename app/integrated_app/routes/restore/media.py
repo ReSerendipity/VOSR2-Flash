@@ -166,7 +166,10 @@ async def get_preview(
         logger.warning(f"预览失败，无法读取 {src}: {exc}")
         raise HTTPException(status_code=422, detail="图片无法解析") from exc
 
-    dest = thumbnail_path(_PREVIEW_DIR, stem, alpha)
+    preview_root = os.path.realpath(_PREVIEW_DIR)
+    dest = os.path.realpath(thumbnail_path(_PREVIEW_DIR, stem, alpha))
+    if not dest.startswith(preview_root + os.sep):
+        raise HTTPException(status_code=400, detail="预览路径越界")
     if not os.path.isfile(dest):
         # Pillow 解码 6000² 级图片要几百毫秒，放线程里避免阻塞事件循环
         await asyncio.to_thread(build_thumbnail, src, dest, max_side)

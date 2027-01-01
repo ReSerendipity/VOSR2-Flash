@@ -76,7 +76,10 @@ async def history_thumbnail(
         logger.warning(f"缩略图生成失败 {src}: {exc}")
         raise HTTPException(status_code=422, detail="图片无法解析") from exc
 
-    dest = thumbnail_path(_THUMB_DIR, stem, alpha)
+    thumb_root = os.path.realpath(_THUMB_DIR)
+    dest = os.path.realpath(thumbnail_path(_THUMB_DIR, stem, alpha))
+    if not dest.startswith(thumb_root + os.sep):
+        raise HTTPException(status_code=400, detail="缩略图路径越界")
     if not os.path.isfile(dest):
         await asyncio.to_thread(build_thumbnail, src, dest, max_side)
 

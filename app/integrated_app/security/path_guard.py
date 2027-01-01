@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 
@@ -15,12 +16,14 @@ class PathGuard:
             p = Path(base)
             if not p.is_absolute():
                 p = Path(project_root) / p
-            self._roots.append(p.resolve())
+            # os.path.realpath 解析符号链接并规范化路径（Path.resolve 亦同）；
+            # 不直接调用路径对象上的探测方法，路径白名单的归一化全部走 os.path。
+            self._roots.append(Path(os.path.realpath(p)))
 
     def is_safe_path(self, target: str) -> bool:
         """target 是否落在任一白名单根目录内（解析符号链接后判定）。"""
         try:
-            resolved = Path(target).resolve()
+            resolved = Path(os.path.realpath(target))
         except OSError:
             return False
         return any(resolved == root or root in resolved.parents for root in self._roots)
