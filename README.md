@@ -74,7 +74,7 @@ VOSR2-Flash 是基于 [VOSR2](https://github.com/cswry/VOSR)（CVPR 2026）开�
 
 到 [Releases](https://github.com/ReSerendipity/VOSR2-Flash/releases) 下载
 `VOSR2Flash-Setup-v<版本>.exe`（单文件安装包，数据卷已内嵌，无需另外下载任何分卷），双击安装即可。
-同批发布 `*.exe.sha256` 与 `*.provenance.json`（构建溯源），供校验。
+同批发布 `*.exe.sha256`、`*.exe.sha256.sig`（Ed25519 分离签名）与 `*.provenance.json`（构建溯源），供校验。
 「检查更新」下载的是**同一个完整安装包**，SHA256 校验后静默覆盖安装；用户数据（历史、
 权重、已装 torch 环境、个人配置）在覆盖安装中全部保留，`/S /RELAUNCH` 装完自动重启即可用上新功能。
 构建与校验流程见 [`docs/安装包构建与溯源.md`](docs/安装包构建与溯源.md)。

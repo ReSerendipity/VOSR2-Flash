@@ -53,16 +53,21 @@
 | 产物 | 构建位置 | 标签 / 命名 | 完整性手段 |
 |---|---|---|---|
 | 源码发布包 `VOSR2-Flash-v<X.Y.Z>.zip` | 远端（`release.yml`，`git archive`，仅 tracked 文件） | GitHub Release 资产，不可变（已发布资产不覆盖） | `SHA256SUMS.txt` + CycloneDX SBOM + SLSA build provenance |
-| 桌面安装包 `VOSR2Flash-Setup-v<X.Y.Z>.exe` | `desktop-installer.yml`（Windows runner） | Release 资产；同批 `.sha256` + `.provenance.json` | SHA-256 + provenance（`source.dirty=false`） |
+| 桌面安装包 `VOSR2Flash-Setup-v<X.Y.Z>.exe` | `desktop-installer.yml`（Windows runner） | Release 资产；同批 `.sha256` + `.sha256.sig` + `.provenance.json` | SHA-256 + Ed25519 分离签名（`.sha256.sig`，signer `family-release-2026`）+ provenance（`source.dirty=false`） |
 
 - **资产清单**：
   - `VOSR2-Flash-v<X.Y.Z>.zip`（tracked 源码；模型权重、`data/`、`outputs/`、`logs/` 不入库也不打包）
-  - `VOSR2Flash-Setup-v<X.Y.Z>.exe` + `.sha256` + `.provenance.json`（当前实际发布资产前缀；产品名仍为 VOSR2-Flash）
+  - `VOSR2Flash-Setup-v<X.Y.Z>.exe` + `.sha256` + `.sha256.sig` + `.provenance.json`（当前实际发布资产前缀；产品名仍为 VOSR2-Flash）
   - `SHA256SUMS.txt`（对 zip 计算）
   - `VOSR2-Flash-v<X.Y.Z>-sbom.cdx.json`（CycloneDX，基于 `requirements.txt`）
   - Release 页 SLSA provenance（`actions/attest-build-provenance` 绑定 zip digest）
 - **用户校验**：`sha256sum -c SHA256SUMS.txt`；SBOM 供供应链审计；provenance 证明 zip
-  由本仓 Actions 构建。
+  由本仓 Actions 构建。安装器更新签名（FAM-07）：`.sha256.sig` 是 `.exe.sha256` 原始字节的
+  SSH Ed25519 分离签名（`ssh-keygen -Y sign -n family-release`，signer `family-release-2026`），
+  可用 `desktop/src-tauri/src/updater.rs` 内嵌的同名公钥验签：先把公钥写成 allowed_signers 行
+  （`family-release-2026 <公钥>`）存为文件，再跑
+  `ssh-keygen -Y verify -I family-release-2026 -n family-release -f <allowed_signers> -s VOSR2Flash-Setup-v<X.Y.Z>.exe.sha256.sig < VOSR2Flash-Setup-v<X.Y.Z>.exe.sha256`；
+  缺 `.sha256.sig` 时更新器拒绝更新。
 - **不使用 GPG 分离签名**（2026-10-18 裁决，§10.1 / §10.3）。完整性由 `SHA256SUMS.txt`
   （防传输损坏）+ SLSA provenance（防伪造）承担。
 
